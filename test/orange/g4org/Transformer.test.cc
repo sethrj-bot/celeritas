@@ -15,6 +15,7 @@
 #include "geocel/detail/LengthUnits.hh"
 #include "orange/MatrixUtils.hh"
 #include "orange/g4org/Scaler.hh"
+#include "orange/transform/TransformIO.hh"
 
 #include "celeritas_test.hh"
 
@@ -83,7 +84,8 @@ TEST_F(TransformerTest, affine_transform)
     Transformer transform{scale_};
     {
         Transformation const actual = transform(g4tran);
-        EXPECT_VEC_SOFT_EQ(tran.data(), actual.data());
+        EXPECT_VEC_SOFT_EQ(flatten_transform(VariantTransform{tran}),
+                           flatten_transform(VariantTransform{actual}));
 
         EXPECT_VEC_SOFT_EQ(
             from_geant(g4tran.TransformAxis(G4ThreeVector{1, 0, 0})),

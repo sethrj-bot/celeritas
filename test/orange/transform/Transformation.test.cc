@@ -54,7 +54,7 @@ TEST_F(TransformationTest, construction)
     {
         SCOPED_TRACE("serialize");
         Transformation tr{make_rotation(Axis::z, Turn{0.125}), {1, 2, 3}};
-        Transformation tr2{tr.data()};
+        Transformation tr2{tr.record()};
         EXPECT_EQ(tr.translation(), tr2.translation());
         EXPECT_EQ(tr.rotation(), tr2.rotation());
     }
@@ -154,6 +154,47 @@ TEST_F(TransformationTest, DISABLED_scale)
     auto props = tr.calc_properties();
     EXPECT_FALSE(props.reflects);
     EXPECT_TRUE(props.scales);
+}
+
+//! Test that a reference to a record gives the same results as owning
+template<class T>
+class TransformationRefTest : public ::celeritas::test::Test
+{
+};
+
+using RealTypes = ::testing::Types<float, double>;
+TYPED_TEST_SUITE(TransformationRefTest, RealTypes, );
+
+TYPED_TEST(TransformationRefTest, reference)
+{
+    using T = TypeParam;
+    using Real3T = Array<T, 3>;
+    // Rotate by 90 degrees about z
+    TransformationRecord<T> record;
+    record.rotation = {Real3T{0, -1, 0}, Real3T{1, 0, 0}, Real3T{0, 0, 1}};
+    record.translation = Real3T{1, 2, 3};
+
+    BasicTransformation<T, Ownership::value> const owned{record};
+    BasicTransformation<T, Ownership::const_reference> const ref{record};
+    static_assert(sizeof(BasicTransformation<T, Ownership::const_reference>)
+                  == sizeof(void*));
+
+    EXPECT_EQ(owned.rotation(), ref.rotation());
+    EXPECT_EQ(owned.translation(), ref.translation());
+
+    Real3T const pos{1, 0, 0};
+    EXPECT_EQ(Real3T({1, 3, 3}), ref.transform_up(pos));
+    EXPECT_EQ(Real3T({1, 0, 0}), ref.transform_down(Real3T{1, 3, 3}));
+    EXPECT_EQ(Real3T({0, 1, 0}), ref.rotate_up(pos));
+    EXPECT_EQ(Real3T({0, -1, 0}), ref.rotate_down(pos));
+    EXPECT_EQ(owned.transform_up(pos), ref.transform_up(pos));
+    EXPECT_EQ(owned.transform_down(pos), ref.transform_down(pos));
+
+    // Setup-time operations for owning data
+    auto const inv = owned.calc_inverse();
+    EXPECT_EQ(Real3T({1, 0, 0}), inv.transform_up(ref.transform_up(pos)));
+    EXPECT_FALSE(owned.calc_properties().reflects);
+    EXPECT_FALSE(owned.calc_properties().scales);
 }
 
 //---------------------------------------------------------------------------//

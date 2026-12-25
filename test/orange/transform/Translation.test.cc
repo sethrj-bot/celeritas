@@ -9,7 +9,6 @@
 #include <sstream>
 #include <type_traits>
 
-#include "corecel/cont/LdgSpan.hh"
 #include "orange/transform/TransformIO.hh"
 
 #include "celeritas_test.hh"
@@ -57,10 +56,44 @@ TEST_F(TranslatorTest, serialization)
 {
     Translation tr{Real3{3, 2, 1}};
 
-    EXPECT_VEC_EQ((Real3{3, 2, 1}), remove_ldg_wrapper(tr.data()));
+    EXPECT_VEC_EQ((Real3{3, 2, 1}), tr.record().translation);
 
-    Translation tr2(tr.data());
+    Translation tr2(tr.record());
     EXPECT_VEC_EQ((Real3{3, 2, 1}), tr2.translation());
+    EXPECT_EQ(tr, tr2);
+}
+
+//! Test that a reference to a record gives the same results as owning
+template<class T>
+class TranslationRefTest : public ::celeritas::test::Test
+{
+};
+
+using RealTypes = ::testing::Types<float, double>;
+TYPED_TEST_SUITE(TranslationRefTest, RealTypes, );
+
+TYPED_TEST(TranslationRefTest, reference)
+{
+    using T = TypeParam;
+    using Real3T = Array<T, 3>;
+    TranslationRecord<T> const record{Real3T{1, 2, 3}};
+    BasicTranslation<T, Ownership::value> const owned{record};
+    BasicTranslation<T, Ownership::const_reference> const ref{record};
+
+    static_assert(std::is_same_v<T, typename decltype(ref)::real_type>);
+    static_assert(sizeof(BasicTranslation<T, Ownership::const_reference>)
+                  == sizeof(void*));
+
+    EXPECT_EQ(owned.translation(), ref.translation());
+    Real3T const pos{T(1.5), T(-2), T(0.25)};
+    EXPECT_EQ(Real3T({T(2.5), T(0), T(3.25)}), ref.transform_up(pos));
+    EXPECT_EQ(owned.transform_up(pos), ref.transform_up(pos));
+    EXPECT_EQ(owned.transform_down(pos), ref.transform_down(pos));
+    EXPECT_EQ(pos, ref.rotate_up(pos));
+    EXPECT_EQ(pos, ref.rotate_down(pos));
+
+    auto const inv = ref.calc_inverse();
+    EXPECT_EQ(Real3T({-1, -2, -3}), inv.translation());
 }
 
 TEST_F(TranslatorTest, inverse)

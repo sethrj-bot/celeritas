@@ -354,7 +354,7 @@ UnitInserter::UnitInserter(UniverseInserter* insert_universe,
                            ConstructionOptions const* opts)
     : orange_data_(orange_data)
     , build_bvh_tree_{&orange_data_->bvh_tree_data, opts->bvh_options}
-    , insert_transform_{&orange_data_->transforms, &orange_data_->reals}
+    , insert_transform_{orange_data_->transforms}
     , build_surfaces_{&orange_data_->surface_types,
                       &orange_data_->real_ids,
                       &orange_data_->reals}

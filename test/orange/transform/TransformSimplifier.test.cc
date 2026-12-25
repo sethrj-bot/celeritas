@@ -7,10 +7,11 @@
 #include "orange/transform/TransformSimplifier.hh"
 
 #include <cmath>
+#include <vector>
 
-#include "corecel/cont/LdgSpan.hh"
 #include "corecel/math/ArrayUtils.hh"
 #include "orange/MatrixUtils.hh"
+#include "orange/transform/TransformIO.hh"
 
 #include "celeritas_test.hh"
 
@@ -22,9 +23,9 @@ namespace test
 struct DataGetter
 {
     template<class T>
-    Span<real_type const> operator()(T const& tf) const
+    std::vector<real_type> operator()(T const& tf) const
     {
-        return remove_ldg_wrapper(tf.data());
+        return flatten_transform(VariantTransform{tf});
     }
 };
 
@@ -36,11 +37,10 @@ template<class T, class U>
                                          U const& actual)
 {
     DataGetter const get_data;
-    return ::celeritas::testdetail::IsVecSoftEquiv(
-        expected_expr,
-        actual_expr,
-        get_data(expected),
-        std::visit(get_data, actual));
+    return ::celeritas::testdetail::IsVecSoftEquiv(expected_expr,
+                                                   actual_expr,
+                                                   get_data(expected),
+                                                   flatten_transform(actual));
 }
 
 #define EXPECT_TR_SOFT_EQ(expected, actual) \

@@ -2,9 +2,9 @@
 // Copyright Celeritas contributors: see top-level COPYRIGHT file for details
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //---------------------------------------------------------------------------//
-//! \file orange/orangeinp/detail/TransformInserter.test.cc
+//! \file orange/orangeinp/detail/TransformDeduplicator.test.cc
 //---------------------------------------------------------------------------//
-#include "orange/orangeinp/detail/TransformInserter.hh"
+#include "orange/orangeinp/detail/TransformDeduplicator.hh"
 
 #include "orange/MatrixUtils.hh"
 #include "orange/transform/VariantTransform.hh"
@@ -19,16 +19,16 @@ namespace detail
 {
 //---------------------------------------------------------------------------//
 
-class TransformInserterTest : public ::celeritas::test::Test
+class TransformDeduplicatorTest : public ::celeritas::test::Test
 {
   protected:
     void SetUp() override {}
 };
 
-TEST_F(TransformInserterTest, all)
+TEST_F(TransformDeduplicatorTest, all)
 {
     std::vector<VariantTransform> transforms;
-    TransformInserter insert(&transforms);
+    TransformDeduplicator insert(&transforms);
 
     EXPECT_EQ(TransformId{0},
               insert(VariantTransform{std::in_place_type<NoTransformation>}));

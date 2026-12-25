@@ -16,13 +16,10 @@
 #include "geocel/BoundingBox.hh"
 
 #include "OrangeTypes.hh"
+#include "transform/TransformFwd.hh"
 
 namespace celeritas
 {
-//---------------------------------------------------------------------------//
-class Translation;
-class Transformation;
-
 //---------------------------------------------------------------------------//
 /*!
  * Check if a bounding box spans (-inf, inf) in every direction.

@@ -7,8 +7,13 @@
 #pragma once
 
 #include <iosfwd>
+#include <vector>
+
+#include "corecel/Types.hh"
+#include "corecel/cont/Span.hh"
 
 #include "TransformTypeTraits.hh"
+#include "VariantTransform.hh"
 
 namespace celeritas
 {
@@ -19,6 +24,12 @@ namespace celeritas
 std::ostream& operator<<(std::ostream&, NoTransformation const&);
 std::ostream& operator<<(std::ostream&, Translation const&);
 std::ostream& operator<<(std::ostream&, Transformation const&);
+
+// Flatten a transform into 0, 3, or 12 reals (rotation by row, translation)
+std::vector<real_type> flatten_transform(VariantTransform const&);
+
+// Reconstruct a transform from flattened data
+VariantTransform unflatten_transform(Span<real_type const>);
 
 //!@}
 //---------------------------------------------------------------------------//
