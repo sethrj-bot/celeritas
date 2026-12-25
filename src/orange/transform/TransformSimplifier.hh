@@ -24,6 +24,7 @@ namespace celeritas
  * to unity (the default), we use the relative tolerance.
  *
  * A \em translation can be deleted if its magnitude is less than epsilon.
+ * A transformation with such a translation becomes a pure rotation.
  *
  * For a \em rotation, we use the fact that the trace (sum of diagonal
  elements)
@@ -57,7 +58,10 @@ class TransformSimplifier
     // Translation may simplify to no transformation
     VariantTransform operator()(Translation const& nt);
 
-    // Simplify, possibly to translation or no transform
+    // Rotation may simplify to no transformation
+    VariantTransform operator()(Rotation const& nt);
+
+    // Simplify, possibly to translation, rotation, or no transform
     VariantTransform operator()(Transformation const& nt);
 
   private:

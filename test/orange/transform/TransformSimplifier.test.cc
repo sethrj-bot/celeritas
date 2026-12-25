@@ -66,13 +66,27 @@ TEST_F(TransformSimplifierTest, translate)
     TransformSimplifier simplify{tol_};
 
     EXPECT_TR_SOFT_EQ(NoTransformation{}, simplify(Translation{{0, 0, 0}}));
-    EXPECT_TR_SOFT_EQ(NoTransformation{}, simplify(Translation{{1e-5, 0, 0}}));
+    EXPECT_TR_SOFT_EQ(NoTransformation{},
+                      simplify(Translation{{1e-5, 0, 0}}));
 
     Translation micro{{1e-4, 0, 1e-4}};
     EXPECT_TR_SOFT_EQ(micro, simplify(micro));
 
     Translation macro{{0, 0, 1}};
     EXPECT_TR_SOFT_EQ(macro, simplify(macro));
+}
+
+TEST_F(TransformSimplifierTest, rotate)
+{
+    TransformSimplifier simplify{tol_};
+
+    EXPECT_TR_SOFT_EQ(NoTransformation{}, simplify(Rotation{}));
+    EXPECT_TR_SOFT_EQ(
+        NoTransformation{},
+        simplify(Rotation{make_rotation(Axis::x, Turn{1e-8})}));
+
+    Rotation const big{make_rotation(Axis::z, Turn{0.25})};
+    EXPECT_TR_SOFT_EQ(big, simplify(big));
 }
 
 TEST_F(TransformSimplifierTest, transform)
@@ -104,7 +118,11 @@ TEST_F(TransformSimplifierTest, transform)
         // NOTE: we don't have a separate 'rotation' class
         SCOPED_TRACE("simplify to rotation");
         auto actual = simplify(Transformation(large_r, Real3{0, 0, 0}));
-        EXPECT_TR_SOFT_EQ(Transformation(large_r, Real3{0, 0, 0}), actual);
+        EXPECT_TR_SOFT_EQ(Rotation(large_r), actual);
+        EXPECT_TRUE(std::holds_alternative<Rotation>(actual));
+        // Negligible translation is dropped
+        actual = simplify(Transformation(large_r, Real3{0, 1e-5, 0}));
+        EXPECT_TRUE(std::holds_alternative<Rotation>(actual));
     }
     {
         SCOPED_TRACE("simplify to translation (micro)");

@@ -23,6 +23,7 @@ namespace celeritas
 
 std::ostream& operator<<(std::ostream&, NoTransformation const&);
 std::ostream& operator<<(std::ostream&, Translation const&);
+std::ostream& operator<<(std::ostream&, Rotation const&);
 std::ostream& operator<<(std::ostream&, Transformation const&);
 
 // Flatten a transform into 0, 3, or 12 reals (rotation by row, translation)

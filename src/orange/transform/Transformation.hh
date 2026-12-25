@@ -16,8 +16,10 @@
 #include "orange/MatrixUtils.hh"
 #include "orange/OrangeTypes.hh"
 
+#include "Rotation.hh"
 #include "TransformData.hh"
 #include "TransformFwd.hh"
+#include "Translation.hh"
 
 namespace celeritas
 {
@@ -121,18 +123,54 @@ class BasicTransformation
     explicit BasicTransformation(
         BasicTranslation<real_type, Ownership::value> const&);
 
+    // Promote from a rotation (owning only)
+    explicit BasicTransformation(
+        BasicRotation<real_type, Ownership::value> const&);
+
     //// ACCESSORS ////
 
     //! Rotation matrix (reference if owning, loaded value otherwise)
     CELER_FORCEINLINE_FUNCTION decltype(auto) rotation() const
     {
-        return data_.get(&RecordT::rotation);
+        if constexpr (W == Ownership::value)
+        {
+            return (data_.record().rotation.rotation);
+        }
+        else
+        {
+            return data_.sub(&RecordT::rotation).get(&RotationRecord<T>::rotation);
+        }
     }
 
     //! Translation vector (reference if owning, loaded value otherwise)
     CELER_FORCEINLINE_FUNCTION decltype(auto) translation() const
     {
-        return data_.get(&RecordT::translation);
+        if constexpr (W == Ownership::value)
+        {
+            return (data_.record().translation.translation);
+        }
+        else
+        {
+            return data_.sub(&RecordT::translation).get(&TranslationRecord<T>::translation);
+        }
+    }
+
+    //! Rotation component: references this object's record, no extra storage
+    CELER_FORCEINLINE_FUNCTION
+    BasicRotation<real_type, Ownership::const_reference>
+    rotation_part() const
+    {
+        return BasicRotation<real_type, Ownership::const_reference>{
+            data_.sub(&RecordT::rotation)};
+    }
+
+    //! Translation component: references this object's record
+    CELER_FORCEINLINE_FUNCTION
+    BasicTranslation<real_type, Ownership::const_reference>
+    translation_part() const
+    {
+        return BasicTranslation<real_type, Ownership::const_reference>{
+            data_.sub(&RecordT::translation)};
     }
 
     //! Get the record for type-deleted storage (owning only)

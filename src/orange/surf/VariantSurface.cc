@@ -31,6 +31,12 @@ struct VariantTransformDispatcher
             return_as<VariantSurface>(detail::SurfaceTranslator{left}), right);
     }
 
+    //! Apply a rotation
+    VariantSurface operator()(Rotation const& left) const
+    {
+        return (*this)(Transformation{left});
+    }
+
     //! Apply a transformation
     VariantSurface operator()(Transformation const& left) const
     {

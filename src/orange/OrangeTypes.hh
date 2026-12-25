@@ -160,6 +160,7 @@ enum class TransformType : unsigned char
 {
     no_transformation,  //!< Identity transform
     translation,  //!< Translation only
+    rotation,  //!< Rotation/reflection only
     transformation,  //!< Translation plus rotation
     size_
 };

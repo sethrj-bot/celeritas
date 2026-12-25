@@ -43,6 +43,7 @@ class TransformInserter
     // Add a transform with a known type
     TransformId operator()(NoTransformation const&);
     TransformId operator()(Translation const&);
+    TransformId operator()(Rotation const&);
     TransformId operator()(Transformation const&);
 
   private:

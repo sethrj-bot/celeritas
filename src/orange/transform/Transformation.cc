@@ -13,6 +13,7 @@
 #include "corecel/math/SoftEqual.hh"
 #include "orange/MatrixUtils.hh"
 
+#include "Rotation.hh"
 #include "Translation.hh"
 
 namespace celeritas
@@ -60,8 +61,8 @@ bool has_nan(SquareMatrix<T, N> const& m)
  * Construct by inverting another transformation.
  */
 template<class T, Ownership W>
-auto BasicTransformation<T, W>::from_inverse(Mat3 const& rot,
-                                             Real3 const& trans) -> OwningT
+auto BasicTransformation<T, W>::from_inverse(Mat3 const& rot, Real3 const& trans)
+    -> OwningT
 {
     // Transpose the rotation
     Mat3 const rinv = transpose(rot);
@@ -86,9 +87,8 @@ BasicTransformation<T, W>::BasicTransformation()
  * Construct with rotation and translation.
  */
 template<class T, Ownership W>
-BasicTransformation<T, W>::BasicTransformation(Mat3 const& rot,
-                                               Real3 const& trans)
-    : data_{RecordT{rot, trans}}
+BasicTransformation<T, W>::BasicTransformation(Mat3 const& rot, Real3 const& trans)
+    : data_{RecordT{RotationRecord<T>{rot}, TranslationRecord<T>{trans}}}
 {
     static_assert(is_owning, "only owning transforms can be built by value");
     CELER_EXPECT(!has_nan(rot) && !has_nan(trans));
@@ -105,8 +105,19 @@ BasicTransformation<T, W>::BasicTransformation(Mat3 const& rot,
 template<class T, Ownership W>
 BasicTransformation<T, W>::BasicTransformation(
     BasicTranslation<real_type, Ownership::value> const& tr)
-    : data_{RecordT{Mat3{Real3{1, 0, 0}, Real3{0, 1, 0}, Real3{0, 0, 1}},
-                    tr.translation()}}
+    : data_{RecordT{RotationRecord<T>{}, tr.record()}}
+{
+    static_assert(is_owning, "only owning transforms can be built by value");
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Promote from a rotation.
+ */
+template<class T, Ownership W>
+BasicTransformation<T, W>::BasicTransformation(
+    BasicRotation<real_type, Ownership::value> const& rot)
+    : data_{RecordT{rot.record(), TranslationRecord<T>{}}}
 {
     static_assert(is_owning, "only owning transforms can be built by value");
 }
@@ -118,8 +129,7 @@ BasicTransformation<T, W>::BasicTransformation(
 template<class T, Ownership W>
 auto BasicTransformation<T, W>::calc_inverse() const -> OwningT
 {
-    return BasicTransformation::from_inverse(this->rotation(),
-                                             this->translation());
+    return BasicTransformation::from_inverse(this->rotation(), this->translation());
 }
 
 //---------------------------------------------------------------------------//

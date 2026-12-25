@@ -68,6 +68,13 @@ class BasicTranslation
     {
     }
 
+    //! Reference a sub-record of a composed record (reference policy only)
+    template<class H,
+             std::enable_if_t<std::is_same_v<H, ConstRefPolicy<RecordT>>, int> = 0>
+    explicit CELER_FUNCTION BasicTranslation(H const& policy) : data_{policy}
+    {
+    }
+
     //! Construct with an identity translation (owning only)
     explicit CELER_FUNCTION BasicTranslation()
         : BasicTranslation{Real3{0, 0, 0}}
