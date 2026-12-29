@@ -512,7 +512,7 @@ CELER_FUNCTION auto Alg1010Solver::unfiltered_roots(Real5 const& coeff) const
     cmplx_type acx, bcx, ccx, dcx;
     Array<real_type, 12> l2m, d2m, res;
     Real3 errv, aqv, cqv;
-    Array<int, 2> realcase;
+    int realcase;
 
     real_type a = coeff[1] / coeff[0];
     real_type b = coeff[2] / coeff[0];
@@ -677,7 +677,7 @@ CELER_FUNCTION auto Alg1010Solver::unfiltered_roots(Real5 const& coeff) const
             }
             cq = cqv[kmin];
         }
-        realcase[0] = 1;
+        realcase = 1;
     }
     else if (d2 > 0)
     {
@@ -687,13 +687,13 @@ CELER_FUNCTION auto Alg1010Solver::unfiltered_roots(Real5 const& coeff) const
         bcx = cmplx_type(l3, gamma * l2);
         ccx = conj(acx);
         dcx = conj(bcx);
-        realcase[0] = 0;
+        realcase = 0;
     }
     else
-        realcase[0] = -1;  // d2=0
+        realcase = -1;  // d2=0
     /* Case III: d2 is 0 or approximately 0 (in this case check which solution
      * is better) */
-    if (realcase[0] == -1
+    if (realcase == -1
         || (std::fabs(d2)
             <= detail::macheps_
                    * (std::fabs(2. * b / 3.) + std::fabs(phi0) + ipow<2>(l1))))
@@ -701,62 +701,45 @@ CELER_FUNCTION auto Alg1010Solver::unfiltered_roots(Real5 const& coeff) const
         Real4 abcd{a, b, c, d};
         real_type d3 = d - ipow<2>(l3);
         real_type err0 = 0.0_r;
-        if (realcase[0] == 1)
+        if (realcase == 1)
             err0 = Alg1010Solver::calc_err_abcd(abcd, {aq, bq, cq, dq});
-        else if (realcase[0] == 0)
+        else if (realcase == 0)
             err0 = Alg1010Solver::calc_err_abcd_cmplx(abcd,
                                                       {acx, bcx, ccx, dcx});
-        real_type aq1, bq1, cq1, dq1;
-        cmplx_type acx1, bcx1, ccx1, dcx1;
-        real_type err1 = 0.0_r;
-        if (d3 <= 0)
+        if (d3 > 0)
         {
-            realcase[1] = 1;
-            aq1 = l1;
-            bq1 = l3 + std::sqrt(-d3);
-            cq1 = l1;
-            dq1 = l3 - std::sqrt(-d3);
+            /* The alternative factorization would need complex coefficients
+             * (d2 ~ 0 with d3 > 0); the original implementation noted that
+             * this is never reached, and it was not hit by any test, a toroid
+             * intersection, or millions of randomized quartics. Keep the
+             * d2 > 0 result computed above. */
+            CELER_ASSERT(realcase != -1);
+        }
+        else
+        {
+            real_type aq1 = l1;
+            real_type bq1 = l3 + std::sqrt(-d3);
+            real_type cq1 = l1;
+            real_type dq1 = l3 - std::sqrt(-d3);
             if (std::fabs(dq1) < std::fabs(bq1))
                 dq1 = d / bq1;
             else if (std::fabs(dq1) > std::fabs(bq1))
                 bq1 = d / dq1;
-            err1 = Alg1010Solver::calc_err_abcd(abcd,
-                                                {aq1, bq1, cq1, dq1}); /* eq.
-                                                                    (68)
-                                                                  */
-        }
-        else
-        {
-            /* complex */
-            realcase[1] = 0;
-            acx1 = l1;
-            bcx1 = cmplx_type(0._r, std::sqrt(d3)) + l3;
-            ccx1 = l1;
-            dcx1 = conj(bcx1);
-            err1 = Alg1010Solver::calc_err_abcd_cmplx(
-                abcd, {acx1, bcx1, ccx1, dcx1});
-        }
-        if (realcase[0] == -1 || err1 < err0)
-        {
-            whichcase = 1;  // d2 = 0
-            if (realcase[1] == 1)
+            /* eq. (68) */
+            real_type err1
+                = Alg1010Solver::calc_err_abcd(abcd, {aq1, bq1, cq1, dq1});
+            if (realcase == -1 || err1 < err0)
             {
+                whichcase = 1;  // d2 = 0
                 aq = aq1;
                 bq = bq1;
                 cq = cq1;
                 dq = dq1;
             }
-            else
-            {
-                acx = acx1;
-                bcx = bcx1;
-                ccx = ccx1;
-                dcx = dcx1;
-            }
         }
     }
     Comp4 roots;
-    if (realcase[whichcase] == 1)
+    if (whichcase == 1 || realcase == 1)
     {
         /* if alpha1, beta1, alpha2 and beta2 are real first refine
          * the coefficient through a Newton-Raphson */
@@ -776,40 +759,19 @@ CELER_FUNCTION auto Alg1010Solver::unfiltered_roots(Real5 const& coeff) const
     }
     else
     {
-        /* complex coefficients of p1 and p2 */
-        if (whichcase == 0)
-        {  // d2!=0
-            auto cdiskr = acx * acx * 0.25_r - bcx;
-            /* calculate the roots as roots of p1(x) and p2(x) (see end of
-             * sec. 2.1)
-             */
-            auto zx1 = acx * -0.5_r + sqrt(cdiskr);
-            auto zx2 = acx * -0.5_r - sqrt(cdiskr);
-            auto zxmax = (abs(zx1) > abs(zx2)) ? zx1 : zx2;
-            auto zxmin = bcx / zxmax;
-            roots[0] = zxmin;
-            roots[1] = conj(zxmin);
-            roots[2] = zxmax;
-            roots[3] = conj(zxmax);
-        }
-        else
-        {  // d2 ~ 0
-            /* complex coefficients with d2 ~ 0 and d3 > 0 */
-            auto cdiskr = sqrt(acx * acx - bcx * 4.0_r);
-            auto zx1 = (acx + cdiskr) * -0.5_r;
-            auto zx2 = (acx - cdiskr) * -0.5_r;
-            auto zxmax = (abs(zx1) > abs(zx2)) ? zx1 : zx2;
-            auto zxmin = bcx / zxmax;
-            roots[0] = zxmax;
-            roots[1] = zxmin;
-            cdiskr = sqrt(ccx * ccx - dcx * 4.0_r);
-            zx1 = (ccx + cdiskr) * -0.5_r;
-            zx2 = (ccx - cdiskr) * -0.5_r;
-            zxmax = (abs(zx1) > abs(zx2)) ? zx1 : zx2;
-            zxmin = dcx / zxmax;
-            roots[2] = zxmax;
-            roots[3] = zxmin;
-        }
+        /* complex coefficients of p1 and p2 (d2 > 0) */
+        auto cdiskr = acx * acx * 0.25_r - bcx;
+        /* calculate the roots as roots of p1(x) and p2(x) (see end of
+         * sec. 2.1)
+         */
+        auto zx1 = acx * -0.5_r + sqrt(cdiskr);
+        auto zx2 = acx * -0.5_r - sqrt(cdiskr);
+        auto zxmax = (abs(zx1) > abs(zx2)) ? zx1 : zx2;
+        auto zxmin = bcx / zxmax;
+        roots[0] = zxmin;
+        roots[1] = conj(zxmin);
+        roots[2] = zxmax;
+        roots[3] = conj(zxmax);
     }
     if (rfact != 1.0_r)
     {

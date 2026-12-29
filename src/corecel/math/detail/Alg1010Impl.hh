@@ -89,11 +89,6 @@ struct Complex
         return Complex{this->real + other, this->imag};
     }
 
-    CELER_CEF Complex operator-(real_type other) const
-    {
-        return (*this) + (-other);
-    }
-
     CELER_CEF Complex operator*(real_type factor_real) const
     {
         return Complex{this->real * factor_real, this->imag * factor_real};
@@ -117,13 +112,6 @@ struct Complex
         real_type r1 = this->real, i1 = this->imag, r2 = other.real,
                   i2 = other.imag;
         return Complex{r1 * r2 - i1 * i2, i1 * r2 + r1 * i2};
-    }
-
-    CELER_CEF Complex& operator=(real_type right)
-    {
-        real = right;
-        imag = 0;
-        return *this;
     }
 
     CELER_CEF Complex& operator*=(real_type right)

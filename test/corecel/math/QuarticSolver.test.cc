@@ -467,5 +467,138 @@ TEST_F(ODMTest, case_22)
 }
 
 //---------------------------------------------------------------------------//
+/*
+ * Polynomials resembling those from ray-torus intersections.
+ *
+ * Rays that graze a torus give nearly or exactly repeated roots, either real
+ * (tangent to the surface) or complex (near miss through the hole or past the
+ * tube), and a ray starting on the surface has a vanishing constant term.
+ */
+class ToroidLikeTest : public ::celeritas::test::Test
+{
+  protected:
+    using ctype = detail::Complex;
+
+    Alg1010Solver solve_;
+    ctype i_{0, 1};
+};
+
+// Near miss: two complex-conjugate pairs that are almost identical
+TEST_F(ToroidLikeTest, near_double_complex_pair)
+{
+    // (x^2 - 4x + 5 + eps) (x^2 - 4x + 5 - eps)
+    real_type eps = 1e-3;
+    Real5 coeffs{1, -8, 26, -40, 25 - eps * eps};
+    auto roots = solve_.unfiltered_roots(coeffs);
+    for (auto r : roots)
+    {
+        EXPECT_NEAR(2.0, r.real, 1e-3);
+        EXPECT_NEAR(1.0, std::fabs(r.imag), 1e-2);
+    }
+    EXPECT_VEC_SOFT_EQ(make_roots({}), solve_(coeffs));
+}
+
+// Exactly repeated complex pair: no real roots
+TEST_F(ToroidLikeTest, double_complex_pair)
+{
+    // (x^2 + 1)^2
+    auto roots = solve_.unfiltered_roots(Real5{1, 0, 2, 0, 1});
+    for (auto r : roots)
+    {
+        EXPECT_NEAR(0.0, r.real, 1e-6);
+        EXPECT_NEAR(1.0, std::fabs(r.imag), 1e-6);
+    }
+    EXPECT_VEC_SOFT_EQ(make_roots({}), solve_(Real5{1, 0, 2, 0, 1}));
+
+    // (x^2 - 6x + 13)^2: shifted away from the origin
+    EXPECT_VEC_SOFT_EQ(make_roots({}), solve_(Real5{1, -12, 62, -156, 169}));
+}
+
+// Nearly tangent ray: closely spaced real roots
+TEST_F(ToroidLikeTest, near_tangent)
+{
+    real_type eps = 1e-4;
+    Real4 expected = sorted({1 - eps, 1 + eps, 3, 5});
+    Real4 actual = sorted(solve_(make_coeffs(expected)));
+    EXPECT_VEC_NEAR(expected, actual, 1e-6);
+}
+
+// Real double roots with another pair of simple roots (grazing the tube)
+TEST_F(ToroidLikeTest, double_real_roots)
+{
+    // A double root can be resolved as a conjugate pair with negligible
+    // imaginary part, which is filtered out: the simple roots must be found
+    // either way, and the double root must be located to within sqrt(eps).
+    auto coeffs = make_coeffs(Real4{1, 1, 4, 6});
+    auto all_roots = solve_.unfiltered_roots(coeffs);
+    for (auto r : all_roots)
+    {
+        EXPECT_TRUE(std::fabs(r.real - 1) < 1e-6 || std::fabs(r.real - 4) < 1e-6
+                    || std::fabs(r.real - 6) < 1e-6)
+            << r.real;
+    }
+    auto roots = solve_(coeffs);
+    for (real_type expected : {4, 6})
+    {
+        EXPECT_TRUE(std::any_of(roots.begin(),
+                                roots.end(),
+                                [expected](real_type r) {
+                                    return std::fabs(r - expected) < 1e-6;
+                                }))
+            << "missing root " << expected;
+    }
+
+    // Two distinct double roots
+    auto sroots = sorted(solve_(make_coeffs(Real4{2, 2, 5, 5})));
+    EXPECT_NEAR(2.0, sroots[0], 1e-6);
+    EXPECT_NEAR(2.0, sroots[1], 1e-6);
+    EXPECT_NEAR(5.0, sroots[2], 1e-6);
+    EXPECT_NEAR(5.0, sroots[3], 1e-6);
+}
+
+// Mixed real and complex roots
+TEST_F(ToroidLikeTest, two_real_two_complex)
+{
+    Comp4 expected{1, 3, 2 + i_, 2 - i_};
+    auto actual = sorted(solve_(make_coeffs(expected)));
+    EXPECT_VEC_NEAR(make_roots({1, 3}), actual, 1e-8);
+}
+
+// Negative roots only (ray pointing away from the torus)
+TEST_F(ToroidLikeTest, negative_roots)
+{
+    Real4 roots{-1, -2, -3, -4};
+    EXPECT_VEC_SOFT_EQ(make_roots({}), solve_(make_coeffs(roots)));
+    // Mixed signs
+    EXPECT_VEC_NEAR(make_roots({2, 5}),
+                    sorted(solve_(make_coeffs(Real4{-1, -3, 2, 5}))),
+                    1e-8);
+}
+
+// Starting on the surface: zero root dropped, cubic remains
+TEST_F(ToroidLikeTest, on_surface)
+{
+    // x (x - 1) (x - 2) (x - 4)
+    EXPECT_VEC_NEAR(
+        make_roots({1, 2, 4}), sorted(solve_(Real4{1, -7, 14, -8})), 1e-8);
+    // x (x - 3) (x^2 + 2x + 5): one real root
+    EXPECT_VEC_NEAR(
+        make_roots({3}), sorted(solve_(Real4{1, -1, -1, -15})), 1e-8);
+    // x^2 (x - 2) (x + 3): double zero root (grazing while on the surface)
+    EXPECT_VEC_NEAR(make_roots({2}), sorted(solve_(Real4{1, 1, -6, 0})), 1e-8);
+}
+
+// Zero and symmetric coefficients: biquadratic
+TEST_F(ToroidLikeTest, biquadratic)
+{
+    // (x^2 - 1)(x^2 - 9)
+    EXPECT_VEC_NEAR(
+        make_roots({1, 3}), sorted(solve_(Real5{1, 0, -10, 0, 9})), 1e-8);
+    // x^4 - 1: roots +-1, +-i
+    EXPECT_VEC_NEAR(
+        make_roots({1}), sorted(solve_(Real5{1, 0, 0, 0, -1})), 1e-8);
+}
+
+//---------------------------------------------------------------------------//
 }  // namespace test
 }  // namespace celeritas
