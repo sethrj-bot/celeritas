@@ -14,7 +14,8 @@
  * - Complex arithmetic uses the device-compatible \c detail::Complex instead
  *   of \c std::complex
  * - Functions are marked \c CELER_FUNCTION and the solver is a class
- * - The result is filtered to positive real roots in \c operator()
+ * - The result is filtered to positive real roots in \c operator(), treating
+ *   imaginary parts below \c sqrt(eps) times the largest root as zero
  * The numerical method is otherwise intentionally unchanged, so some code
  * paths (e.g. rescaling for extreme coefficients) may be inapplicable to
  * Celeritas use cases and could be removed after further study.
@@ -788,13 +789,29 @@ CELER_FUNCTION auto Alg1010Solver::operator()(Real5 const& coeff) const
 
     result_type real_roots{
         no_solution_, no_solution_, no_solution_, no_solution_};
+    // A root of multiplicity m is perturbed by roundoff by about
+    // eps^(1/m) times the root scale, so a real double root can come back as
+    // a conjugate pair with imaginary part ~ sqrt(eps) * scale. Treat
+    // imaginary parts below that as zero. The scale is the largest finite
+    // root magnitude since all roots scale with the input coefficients.
+    real_type scale = 0;
+    for (int i : range(4))
+    {
+        real_type mag = std::hypot(raw_roots[i].real, raw_roots[i].imag);
+        if (std::isfinite(mag) && mag > scale)
+        {
+            scale = mag;
+        }
+    }
+    real_type const imag_tol = std::sqrt(detail::macheps_) * scale;
+
     int ri = 0;
     for (int i : range(4))
     {
         cmplx_type new_root = raw_roots[i];
 
-        if (new_root.imag == 0 && new_root.real != no_solution_
-            && new_root.real > 0)
+        if (std::fabs(new_root.imag) <= imag_tol
+            && new_root.real != no_solution_ && new_root.real > 0)
         {
             real_roots[ri] = new_root.real;
             ri += 1;

@@ -527,8 +527,8 @@ TEST_F(ToroidLikeTest, near_tangent)
 TEST_F(ToroidLikeTest, double_real_roots)
 {
     // A double root can be resolved as a conjugate pair with negligible
-    // imaginary part, which is filtered out: the simple roots must be found
-    // either way, and the double root must be located to within sqrt(eps).
+    // imaginary part: the tolerance in the filter must keep it, so all roots
+    // (including the double root) must be found.
     auto coeffs = make_coeffs(Real4{1, 1, 4, 6});
     auto all_roots = solve_.unfiltered_roots(coeffs);
     for (auto r : all_roots)
@@ -538,7 +538,7 @@ TEST_F(ToroidLikeTest, double_real_roots)
             << r.real;
     }
     auto roots = solve_(coeffs);
-    for (real_type expected : {4, 6})
+    for (real_type expected : {1, 4, 6})
     {
         EXPECT_TRUE(std::any_of(roots.begin(),
                                 roots.end(),
