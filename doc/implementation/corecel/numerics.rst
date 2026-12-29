@@ -42,6 +42,7 @@ expressions and functions.
 .. doxygenclass:: celeritas::IllinoisRootFinder
 .. doxygenclass:: celeritas::TridiagonalSolver
 .. doxygenclass:: celeritas::FerrariSolver
+.. doxygenclass:: celeritas::Alg1010Solver
 
 Atomics
 ^^^^^^^

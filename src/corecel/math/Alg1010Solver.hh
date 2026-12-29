@@ -35,6 +35,7 @@
 
 #include <cmath>
 
+#include "corecel/Assert.hh"
 #include "corecel/Constants.hh"
 #include "corecel/Macros.hh"
 #include "corecel/Types.hh"
@@ -42,8 +43,6 @@
 #include "corecel/cont/Range.hh"
 #include "corecel/math/Algorithms.hh"
 #include "corecel/math/NumericLimits.hh"
-#include "corecel/math/PolyEvaluator.hh"
-#include "corecel/math/SoftEqual.hh"
 #include "corecel/math/detail/Alg1010Impl.hh"
 
 namespace celeritas
@@ -499,9 +498,15 @@ CELER_FUNCTION void Alg1010Solver::solve_quadratic(
     }
 }
 
+/*!
+ * Find all four (possibly complex or negative) roots of the quartic.
+ *
+ * The leading coefficient \c coeff[0] must be nonzero.
+ */
 CELER_FUNCTION auto Alg1010Solver::unfiltered_roots(Real5 const& coeff) const
     -> Comp4
 {
+    CELER_EXPECT(coeff[0] != 0);
     using namespace celeritas::literals;
 
     cmplx_type acx, bcx, ccx, dcx;

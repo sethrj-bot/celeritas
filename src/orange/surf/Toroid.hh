@@ -209,7 +209,7 @@ CELER_FUNCTION auto Toroid::calc_intersections(
     -> Intersections
 {
     Real5 abcde = calc_intersection_polynomial(pos, dir, on_surface);
-    Alg1010Solver solve{};  // Default tolerance
+    Alg1010Solver solve{};
     Intersections roots;
 
     if (on_surface == SurfaceState::on)

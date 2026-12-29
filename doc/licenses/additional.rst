@@ -170,7 +170,7 @@ Giacomo Orellana and Cristiano De Michele, "Algorithm 1010: Boosting Efficiency
 in Solving Quartic Equations with No Compromise in Accuracy," ACM Transactions
 on Mathematical Software, 46 (2), pp. 1-28. https://doi.org/10.1145/3386241
 
-Orellana and De Michele provdide a C software implementation of this algorithm
+Orellana and De Michele provide a C software implementation of this algorithm
 (https://calgo.acm.org/, entry 1010). OpenMC developers originally contacted
 the authors, who have agreed to license their software under the simplified BSD
 license, reproduced below:

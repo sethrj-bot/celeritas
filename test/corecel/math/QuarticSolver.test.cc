@@ -25,8 +25,6 @@ namespace test
 using Real5 = Array<real_type, 5>;
 using Real4 = Array<real_type, 4>;
 using Comp4 = Array<detail::Complex, 4>;
-using Real2 = Array<real_type, 2>;
-using TwinReal4 = Array<Real2, 4>;
 using Roots = Array<real_type, 4>;
 static constexpr real_type practical_tolerance
     = std::is_same_v<real_type, double> ? 1e-10 : 1e-6;
@@ -282,17 +280,6 @@ Real4 strip_imag(Comp4 const& comp_roots)
     return {x1c.real, x2c.real, x3c.real, x4c.real};
 }
 
-Real2 split(detail::Complex value)
-{
-    return {value.real, value.imag};
-}
-
-TwinReal4 split(Comp4 const& comp_roots)
-{
-    auto [x1c, x2c, x3c, x4c] = comp_roots;
-    return {split(x1c), split(x2c), split(x3c), split(x4c)};
-}
-
 /*
  * Flip first two and last two roots in lieu of sorting complexes
  */
@@ -319,7 +306,7 @@ Array<real_type, 8> full_split(Comp4 const& comp_roots)
 /*
  * Harness for tests based on Orellano & De Michele (ODM)
  */
-class ODMTest : public testing::Test
+class ODMTest : public ::celeritas::test::Test
 {
   protected:
     using ctype = detail::Complex;
@@ -374,7 +361,6 @@ TEST_F(ODMTest, case_6)
 TEST_F(ODMTest, case_7)
 {
     Comp4 expected{-7, -4, -1E6 + i_ * 1E5, -1E6 - i_ * 1E5};
-    printf("Case 7!\n");
     Comp4 actual = solve_.unfiltered_roots(make_coeffs(expected));
     EXPECT_VEC_SOFT_EQ(full_split(expected), full_split(flip2(actual)));
 }
