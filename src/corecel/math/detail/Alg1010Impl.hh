@@ -3,8 +3,17 @@
 // SPDX-License-Identifier: (Apache-2.0 OR MIT)
 //---------------------------------------------------------------------------//
 //! \file corecel/math/detail/Alg1010Impl.hh
+//! \brief Complex number and constants helpers for Alg1010Solver
+//!
+//! The solver (corecel/math/Alg1010Solver.hh) is a port of an existing
+//! implementation which uses complex arithmetic internally. The minimal
+//! \c Complex type here replaces \c std::complex, which is not usable in
+//! device code, and implements only the operations the solver needs.
 //---------------------------------------------------------------------------//
 #pragma once
+
+#include <cmath>
+#include <type_traits>
 
 #include "corecel/Macros.hh"
 #include "corecel/Types.hh"
@@ -39,24 +48,20 @@ struct Complex
     real_type real;
     real_type imag;
 
-    inline CELER_FUNCTION Complex(real_type r, real_type i)
-    {
-        this->real = r;
-        this->imag = i;
-    }
+    CELER_CEF Complex(real_type r, real_type i) : real{r}, imag{i} {}
 
-    inline CELER_FUNCTION Complex(real_type r) : Complex(r, 0.0) {}
+    CELER_CEF Complex(real_type r) : Complex(r, 0) {}
 
-    inline CELER_FUNCTION Complex() : Complex(0.0, 0.0) {}
+    CELER_CEF Complex() : Complex(0, 0) {}
 
     CELER_FUNCTION friend Complex sqrt(Complex const& c)
     {
+        using namespace celeritas::literals;
         real_type a = c.real;
         real_type b = c.imag;
         real_type absv = abs(c);
-        return Complex{
-            std::sqrt(static_cast<real_type>(0.5) * (absv + a)),
-            copysignr(std::sqrt(static_cast<real_type>(0.5) * (absv - a)), b)};
+        return Complex{std::sqrt(0.5_r * (absv + a)),
+                       copysignr(std::sqrt(0.5_r * (absv - a)), b)};
     }
 
     CELER_FUNCTION friend real_type abs(Complex const& c)
@@ -69,37 +74,37 @@ struct Complex
         return Complex{c.real, -c.imag};
     }
 
-    inline CELER_FUNCTION Complex operator+(Complex const& other) const
+    CELER_CEF Complex operator+(Complex const& other) const
     {
         return Complex{this->real + other.real, this->imag + other.imag};
     }
 
-    inline CELER_FUNCTION Complex operator-(Complex const& other) const
+    CELER_CEF Complex operator-(Complex const& other) const
     {
         return Complex{this->real - other.real, this->imag - other.imag};
     }
 
-    inline CELER_FUNCTION Complex operator+(real_type other) const
+    CELER_CEF Complex operator+(real_type other) const
     {
         return Complex{this->real + other, this->imag};
     }
 
-    inline CELER_FUNCTION Complex operator-(real_type other) const
+    CELER_CEF Complex operator-(real_type other) const
     {
         return (*this) + (-other);
     }
 
-    inline CELER_FUNCTION Complex operator*(real_type factor_real) const
+    CELER_CEF Complex operator*(real_type factor_real) const
     {
         return Complex{this->real * factor_real, this->imag * factor_real};
     }
 
-    inline CELER_FUNCTION Complex operator/(real_type divisor_real) const
+    CELER_CEF Complex operator/(real_type divisor_real) const
     {
         return Complex{this->real / divisor_real, this->imag / divisor_real};
     }
 
-    inline CELER_FUNCTION Complex operator/(Complex divisor_complex) const
+    CELER_FUNCTION Complex operator/(Complex divisor_complex) const
     {
         Complex d = divisor_complex;
         real_type d2 = d.real * d.real + d.imag * d.imag;
@@ -107,21 +112,21 @@ struct Complex
         return ((*this) * c) / d2;
     }
 
-    inline CELER_FUNCTION Complex operator*(Complex const& other) const
+    CELER_CEF Complex operator*(Complex const& other) const
     {
         real_type r1 = this->real, i1 = this->imag, r2 = other.real,
                   i2 = other.imag;
         return Complex{r1 * r2 - i1 * i2, i1 * r2 + r1 * i2};
     }
 
-    inline CELER_FUNCTION Complex& operator=(real_type right)
+    CELER_CEF Complex& operator=(real_type right)
     {
         real = right;
-        imag = 0.0;
+        imag = 0;
         return *this;
     }
 
-    inline CELER_FUNCTION Complex& operator*=(real_type right)
+    CELER_CEF Complex& operator*=(real_type right)
     {
         real *= right;
         imag *= right;
@@ -129,17 +134,17 @@ struct Complex
     }
 };
 
-inline CELER_FUNCTION Complex operator-(real_type left, Complex const& right)
+CELER_CEF Complex operator-(real_type left, Complex const& right)
 {
     return Complex{left - right.real, -right.imag};
 }
 
-inline CELER_FUNCTION Complex operator+(real_type left, Complex const& right)
+CELER_CEF Complex operator+(real_type left, Complex const& right)
 {
     return right + left;
 }
 
-inline CELER_FUNCTION Complex operator*(real_type left, Complex const& right)
+CELER_CEF Complex operator*(real_type left, Complex const& right)
 {
     return right * left;
 }

@@ -1,5 +1,6 @@
 //------------------------------- -*- C++ -*- -------------------------------//
 // SPDX-FileCopyrightText: 2020 Alberto G. Orellana and Cristiano De Michele
+// SPDX-FileCopyrightText: OpenMC contributors
 // SPDX-FileCopyrightText: 2026 Celeritas contributors
 // SPDX-License-Identifier: Apache-2.0
 //---------------------------------------------------------------------------//
@@ -7,13 +8,27 @@
  * \file corecel/math/Alg1010Solver.hh
  * \brief Quartic solver derived from OpenMC modification of Algorithm 1010
  *
+ * This is a port of the OpenMC C++ modification of the original C code, with
+ * the following changes for Celeritas:
+ * - Types are \c real_type and \c Array instead of \c double and pointers
+ * - Complex arithmetic uses the device-compatible \c detail::Complex instead
+ *   of \c std::complex
+ * - Functions are marked \c CELER_FUNCTION and the solver is a class
+ * - The result is filtered to positive real roots in \c operator()
+ * The numerical method is otherwise intentionally unchanged, so some code
+ * paths (e.g. rescaling for extreme coefficients) may be inapplicable to
+ * Celeritas use cases and could be removed after further study.
+ *
  * OpenMC C++ modification source:
  * https://github.com/openmc-dev/openmc/blob/a8152672be6cf5da38713281f0eb2e86d63663db/src/external/quartic_solver.cpp
  *
  * Original C Source, from publication of Algorithm 1010:
  * https://calgo.acm.org/ (Entry 1010)
  *
- * Original License (BSD) reproduced at end of file.
+ * The original license (BSD) is reproduced in \c doc/licenses/additional.rst .
+ *
+ * This is used by \c celeritas::Toroid in orange/surf/Toroid.hh and tested in
+ * \c test/corecel/math/QuarticSolver.test.cc .
  */
 //---------------------------------------------------------------------------//
 #pragma once
@@ -72,8 +87,8 @@ class Alg1010Solver
     //!@}
 
   public:
-    // Construct
-    inline CELER_FUNCTION Alg1010Solver();
+    // Default construct
+    Alg1010Solver() = default;
 
     // Base solver, including complex and negative roots
     inline CELER_FUNCTION Comp4 unfiltered_roots(Real5 const& abcde) const;
@@ -123,16 +138,16 @@ class Alg1010Solver
 // INLINE DEFINITIONS
 //---------------------------------------------------------------------------//
 
-CELER_FUNCTION Alg1010Solver::Alg1010Solver() {}
-
 CELER_FUNCTION real_type
 Alg1010Solver::solve_cubic_analytic_depressed_handle_inf(real_type b,
                                                          real_type c) const
 {
+    using namespace celeritas::literals;
+
     /* find analytically the dominant root of a depressed cubic x^3+b*x+c
      * where coefficients b and c are large (see sec. 2.2 in the manuscript) */
-    real_type q = -b / 3.0;
-    real_type r = 0.5 * c;
+    real_type q = -b / 3.0_r;
+    real_type r = 0.5_r * c;
     if (r == 0)
     {
         return (b <= 0) ? std::sqrt(-b) : 0;
@@ -141,37 +156,37 @@ Alg1010Solver::solve_cubic_analytic_depressed_handle_inf(real_type b,
     real_type kk;
     if (std::fabs(q) < std::fabs(r))
     {
-        kk = 1.0 - q * ipow<2>(q / r);
+        kk = 1.0_r - q * ipow<2>(q / r);
     }
     else
     {
-        kk = detail::copysignr(1.0, q) * (ipow<2>(r / q) / q - 1.0);
+        kk = detail::copysignr(1.0_r, q) * (ipow<2>(r / q) / q - 1.0_r);
     }
 
-    if (kk < 0.0)
+    if (kk < 0.0_r)
     {
         real_type sqrt_q = std::sqrt(q);
         real_type theta = std::acos((r / std::fabs(q)) / sqrt_q);
-        if (2.0 * theta < constants::pi)
-            return -2.0 * sqrt_q * std::cos(theta / 3.0);
+        if (2.0_r * theta < constants::pi)
+            return -2.0_r * sqrt_q * std::cos(theta / 3.0_r);
         else
-            return -2.0 * sqrt_q
+            return -2.0_r * sqrt_q
                    * std::cos((theta + 2.0 * constants::pi) / 3.0);
     }
     else
     {
         real_type phi_a;
         if (std::fabs(q) < std::fabs(r))
-            phi_a = -detail::copysignr(1.0, r)
+            phi_a = -detail::copysignr(1.0_r, r)
                     * cbrt(std::fabs(r) * (1.0 + std::sqrt(kk)));
         else
         {
-            phi_a = -detail::copysignr(1.0, r)
+            phi_a = -detail::copysignr(1.0_r, r)
                     * cbrt(std::fabs(r)
                            + std::sqrt(std::fabs(q)) * std::fabs(q)
                                  * std::sqrt(kk));
         }
-        real_type phi_b = (phi_a == 0.0) ? 0.0 : q / phi_a;
+        real_type phi_b = (phi_a == 0.0_r) ? 0.0_r : q / phi_a;
         return phi_a + phi_b;
     }
 }
@@ -179,11 +194,13 @@ Alg1010Solver::solve_cubic_analytic_depressed_handle_inf(real_type b,
 CELER_FUNCTION real_type Alg1010Solver::solve_cubic_analytic_depressed(
     real_type b, real_type c) const
 {
+    using namespace celeritas::literals;
+
     /* find analytically the dominant root of a depressed cubic x^3+b*x+c
      * (see sec. 2.2 in the manuscript) */
-    real_type q = -b / 3.0;
-    real_type r = 0.5 * c;
-    if (std::fabs(q) > 1e102 || std::fabs(r) > 1e154)
+    real_type q = -b / 3.0_r;
+    real_type r = 0.5_r * c;
+    if (std::fabs(q) > 1e102_r || std::fabs(r) > 1e154_r)
     {
         return Alg1010Solver::solve_cubic_analytic_depressed_handle_inf(b, c);
     }
@@ -192,18 +209,18 @@ CELER_FUNCTION real_type Alg1010Solver::solve_cubic_analytic_depressed(
     if (r2 < q3)
     {
         real_type theta = std::acos(r / std::sqrt(q3));
-        real_type sqrt_4q = -2.0 * std::sqrt(q);
-        if (2.0 * theta < constants::pi)
-            return sqrt_4q * std::cos(theta / 3.0);
+        real_type sqrt_4q = -2.0_r * std::sqrt(q);
+        if (2.0_r * theta < constants::pi)
+            return sqrt_4q * std::cos(theta / 3.0_r);
         else
-            return sqrt_4q * std::cos((theta + 2.0 * constants::pi) / 3.0);
+            return sqrt_4q * std::cos((theta + 2.0_r * constants::pi) / 3.0_r);
     }
     else
     {
         real_type phi_a
-            = -detail::copysignr(1.0, r)
+            = -detail::copysignr(1.0_r, r)
               * std::pow(std::fabs(r) + std::sqrt(r2 - q3), 1.0 / 3.0);
-        real_type phi_b = (phi_a == 0.0) ? 0.0 : q / phi_a;
+        real_type phi_b = (phi_a == 0.0_r) ? 0.0_r : q / phi_a;
         return phi_a
                + phi_b; /* this is always largest root even if phi_a=phi_b */
     }
@@ -212,13 +229,15 @@ CELER_FUNCTION real_type Alg1010Solver::solve_cubic_analytic_depressed(
 CELER_FUNCTION real_type Alg1010Solver::calc_phi0(Real4 const& abcd,
                                                   bool scaled) const
 {
+    using namespace celeritas::literals;
+
     /* find phi0 as the dominant root of the depressed and shifted cubic
      * in eq. (79) (see also the discussion in sec. 2.2 of the manuscript) */
     auto [a, b, c, d] = abcd;
     real_type diskr = 9 * ipow<2>(a) - 24 * b;
     /* eq. (87) */
     real_type s;
-    if (diskr > 0.0)
+    if (diskr > 0.0_r)
     {
         diskr = std::sqrt(diskr);
         s = -2 * b / (3 * a + detail::copysignr(diskr, a));
@@ -256,10 +275,10 @@ CELER_FUNCTION real_type Alg1010Solver::calc_phi0(Real4 const& abcd,
             real_type aqs = aq / rfact;
             real_type bqs = bq / rfact;
             real_type cqs = cq / rfact;
-            ggss = ipow<2>(bqs) / 9.0;
+            ggss = ipow<2>(bqs) / 9.0_r;
             hhss = aqs * cqs;
-            g = hhss - 4.0 * dqss - 3.0 * ggss;
-            h = (8.0 * dqss + hhss - 2.0 * ggss) * bqs / 3
+            g = hhss - 4.0_r * dqss - 3.0_r * ggss;
+            h = (8.0_r * dqss + hhss - 2.0_r * ggss) * bqs / 3
                 - cqs * (cqs / rfact) - (dq / rfact) * ipow<2>(aqs);
             rmax = Alg1010Solver::solve_cubic_analytic_depressed(g, h);
             if (std::isnan(rmax) || std::isinf(rmax))
@@ -284,7 +303,7 @@ CELER_FUNCTION real_type Alg1010Solver::calc_phi0(Real4 const& abcd,
     {
         for (int iter = 0; iter < 8; iter++)
         {
-            real_type df = 3.0 * xsq + g;
+            real_type df = 3.0_r * xsq + g;
             if (df == 0)
             {
                 break;
@@ -312,14 +331,16 @@ CELER_FUNCTION real_type Alg1010Solver::calc_phi0(Real4 const& abcd,
 CELER_FUNCTION real_type Alg1010Solver::calc_err_ldlt(Real3 bcd,
                                                       Real4 d2l123) const
 {
+    using namespace celeritas::literals;
+
     /* Eqs. (29) and (30) in the manuscript */
     auto [b, c, d] = bcd;
     auto [d2, l1, l2, l3] = d2l123;
     real_type sum = (b == 0)
-                        ? std::fabs(d2 + ipow<2>(l1) + 2.0 * l3)
-                        : std::fabs(((d2 + ipow<2>(l1) + 2.0 * l3) - b) / b);
-    sum += (c == 0) ? std::fabs(2.0 * d2 * l2 + 2.0 * l1 * l3)
-                    : std::fabs(((2.0 * d2 * l2 + 2.0 * l1 * l3) - c) / c);
+                        ? std::fabs(d2 + ipow<2>(l1) + 2.0_r * l3)
+                        : std::fabs(((d2 + ipow<2>(l1) + 2.0_r * l3) - b) / b);
+    sum += (c == 0) ? std::fabs(2.0_r * d2 * l2 + 2.0_r * l1 * l3)
+                    : std::fabs(((2.0_r * d2 * l2 + 2.0_r * l1 * l3) - c) / c);
     sum += (d == 0) ? std::fabs(d2 * ipow<2>(l2) + ipow<2>(l3))
                     : std::fabs(((d2 * ipow<2>(l2) + ipow<2>(l3)) - d) / d);
     return sum;
@@ -376,6 +397,8 @@ CELER_FUNCTION real_type Alg1010Solver::calc_err_abc(Real3 abc,
 CELER_FUNCTION auto Alg1010Solver::newton_raphson(Real4 vr_dcba, Real4 x) const
     -> Real4
 {
+    using namespace celeritas::literals;
+
     /* Newton-Raphson described in sec. 2.3 of the manuscript for complex
      * coefficients a,b,c,d */
     Real4 xold, dx, fvec, vr = vr_dcba;
@@ -396,9 +419,9 @@ CELER_FUNCTION auto Alg1010Solver::newton_raphson(Real4 vr_dcba, Real4 x) const
     for (int iter = 0; iter < 8; iter++)
     {
         real_type x02 = x[0] - x[2];
-        det = x[1] * x[1] + x[1] * (-x[2] * x02 - 2.0 * x[3])
+        det = x[1] * x[1] + x[1] * (-x[2] * x02 - 2.0_r * x[3])
               + x[3] * (x[0] * x02 + x[3]);
-        if (det == 0.0)
+        if (det == 0.0_r)
             break;
         Jinv[0][0] = x02;
         Jinv[0][1] = x[3] - x[1];
@@ -455,16 +478,18 @@ CELER_FUNCTION auto Alg1010Solver::newton_raphson(Real4 vr_dcba, Real4 x) const
 CELER_FUNCTION void Alg1010Solver::solve_quadratic(
     real_type a, real_type b, Comp2& roots) const
 {
+    using namespace celeritas::literals;
+
     real_type diskr = ipow<2>(a) - 4 * b;
 
-    if (diskr >= 0.0)
+    if (diskr >= 0.0_r)
     {
         real_type div = -a - detail::copysignr(std::sqrt(diskr), a);
         real_type zmax = div / 2;
-        real_type zmin = (zmax == 0.0) ? 0.0 : b / zmax;
+        real_type zmin = (zmax == 0.0_r) ? 0.0_r : b / zmax;
 
-        roots[0] = cmplx_type(zmax, 0.0);
-        roots[1] = cmplx_type(zmin, 0.0);
+        roots[0] = cmplx_type(zmax, 0.0_r);
+        roots[1] = cmplx_type(zmin, 0.0_r);
     }
     else
     {
@@ -477,6 +502,8 @@ CELER_FUNCTION void Alg1010Solver::solve_quadratic(
 CELER_FUNCTION auto Alg1010Solver::unfiltered_roots(Real5 const& coeff) const
     -> Comp4
 {
+    using namespace celeritas::literals;
+
     cmplx_type acx, bcx, ccx, dcx;
     Array<real_type, 12> l2m, d2m, res;
     Real3 errv, aqv, cqv;
@@ -489,7 +516,7 @@ CELER_FUNCTION auto Alg1010Solver::unfiltered_roots(Real5 const& coeff) const
     real_type phi0 = Alg1010Solver::calc_phi0({a, b, c, d}, 0);
 
     // simple polynomial rescaling
-    real_type rfact = 1.0;
+    real_type rfact = 1.0_r;
     if (std::isnan(phi0) || std::isinf(phi0))
     {
         rfact = detail::quart_rescale_fact_;
@@ -504,7 +531,7 @@ CELER_FUNCTION auto Alg1010Solver::unfiltered_roots(Real5 const& coeff) const
     real_type l3 = b / 6 + phi0 / 2; /* eq. (18) */
     real_type del2 = c - a * l3; /* defined just after eq. (27) */
     int nsol = 0;
-    real_type bl311 = 2. * b / 3. - phi0 - ipow<2>(l1); /* This is d2 as
+    real_type bl311 = 2._r * b / 3._r - phi0 - ipow<2>(l1); /* This is d2 as
                                                     defined in eq. (20)*/
     real_type dml3l3 = d - ipow<2>(l3); /* dml3l3 is d3 as defined in eq. (15)
                                     with d2=0 */
@@ -512,10 +539,10 @@ CELER_FUNCTION auto Alg1010Solver::unfiltered_roots(Real5 const& coeff) const
     /* Three possible solutions for d2 and l2 (see eqs. (28) and discussion
      * which follows) */
     Real3 bcd{b, c, d};
-    if (bl311 != 0.0)
+    if (bl311 != 0.0_r)
     {
         d2m[nsol] = bl311;
-        l2m[nsol] = del2 / (2.0 * d2m[nsol]);
+        l2m[nsol] = del2 / (2.0_r * d2m[nsol]);
         res[nsol] = Alg1010Solver::calc_err_ldlt(
             bcd, {d2m[nsol], l1, l2m[nsol], l3});
         nsol++;
@@ -532,7 +559,7 @@ CELER_FUNCTION auto Alg1010Solver::unfiltered_roots(Real5 const& coeff) const
         }
 
         d2m[nsol] = bl311;
-        l2m[nsol] = 2.0 * dml3l3 / del2;
+        l2m[nsol] = 2.0_r * dml3l3 / del2;
         res[nsol] = Alg1010Solver::calc_err_ldlt(
             bcd, {d2m[nsol], l1, l2m[nsol], l3});
         nsol++;
@@ -541,7 +568,7 @@ CELER_FUNCTION auto Alg1010Solver::unfiltered_roots(Real5 const& coeff) const
     real_type l2, d2;
     if (nsol == 0)
     {
-        l2 = d2 = 0.0;
+        l2 = d2 = 0.0_r;
     }
     else
     {
@@ -561,7 +588,7 @@ CELER_FUNCTION auto Alg1010Solver::unfiltered_roots(Real5 const& coeff) const
     }
     int whichcase = 0;
     real_type aq, bq, cq, dq;
-    if (d2 < 0.0)
+    if (d2 < 0.0_r)
     {
         /* Case I eqs. (37)-(40) */
         real_type gamma = std::sqrt(-d2);
@@ -668,7 +695,7 @@ CELER_FUNCTION auto Alg1010Solver::unfiltered_roots(Real5 const& coeff) const
     {
         Real4 abcd{a, b, c, d};
         real_type d3 = d - ipow<2>(l3);
-        real_type err0 = 0.0;
+        real_type err0 = 0.0_r;
         if (realcase[0] == 1)
             err0 = Alg1010Solver::calc_err_abcd(abcd, {aq, bq, cq, dq});
         else if (realcase[0] == 0)
@@ -676,7 +703,7 @@ CELER_FUNCTION auto Alg1010Solver::unfiltered_roots(Real5 const& coeff) const
                                                       {acx, bcx, ccx, dcx});
         real_type aq1, bq1, cq1, dq1;
         cmplx_type acx1, bcx1, ccx1, dcx1;
-        real_type err1 = 0.0;
+        real_type err1 = 0.0_r;
         if (d3 <= 0)
         {
             realcase[1] = 1;
@@ -698,7 +725,7 @@ CELER_FUNCTION auto Alg1010Solver::unfiltered_roots(Real5 const& coeff) const
             /* complex */
             realcase[1] = 0;
             acx1 = l1;
-            bcx1 = cmplx_type(0., std::sqrt(d3)) + l3;
+            bcx1 = cmplx_type(0._r, std::sqrt(d3)) + l3;
             ccx1 = l1;
             dcx1 = conj(bcx1);
             err1 = Alg1010Solver::calc_err_abcd_cmplx(
@@ -747,12 +774,12 @@ CELER_FUNCTION auto Alg1010Solver::unfiltered_roots(Real5 const& coeff) const
         /* complex coefficients of p1 and p2 */
         if (whichcase == 0)
         {  // d2!=0
-            auto cdiskr = acx * acx * 0.25 - bcx;
+            auto cdiskr = acx * acx * 0.25_r - bcx;
             /* calculate the roots as roots of p1(x) and p2(x) (see end of
              * sec. 2.1)
              */
-            auto zx1 = acx * -0.5 + sqrt(cdiskr);
-            auto zx2 = acx * -0.5 - sqrt(cdiskr);
+            auto zx1 = acx * -0.5_r + sqrt(cdiskr);
+            auto zx2 = acx * -0.5_r - sqrt(cdiskr);
             auto zxmax = (abs(zx1) > abs(zx2)) ? zx1 : zx2;
             auto zxmin = bcx / zxmax;
             roots[0] = zxmin;
@@ -762,24 +789,24 @@ CELER_FUNCTION auto Alg1010Solver::unfiltered_roots(Real5 const& coeff) const
         }
         else
         {  // d2 ~ 0
-            /* never gets here! */
-            auto cdiskr = sqrt(acx * acx - bcx * 4.0);
-            auto zx1 = (acx + cdiskr) * -0.5;
-            auto zx2 = (acx - cdiskr) * -0.5;
+            /* complex coefficients with d2 ~ 0 and d3 > 0 */
+            auto cdiskr = sqrt(acx * acx - bcx * 4.0_r);
+            auto zx1 = (acx + cdiskr) * -0.5_r;
+            auto zx2 = (acx - cdiskr) * -0.5_r;
             auto zxmax = (abs(zx1) > abs(zx2)) ? zx1 : zx2;
             auto zxmin = bcx / zxmax;
             roots[0] = zxmax;
             roots[1] = zxmin;
-            cdiskr = sqrt(ccx * ccx - dcx * 4.0);
-            zx1 = (ccx + cdiskr) * -0.5;
-            zx2 = (ccx - cdiskr) * -0.5;
+            cdiskr = sqrt(ccx * ccx - dcx * 4.0_r);
+            zx1 = (ccx + cdiskr) * -0.5_r;
+            zx2 = (ccx - cdiskr) * -0.5_r;
             zxmax = (abs(zx1) > abs(zx2)) ? zx1 : zx2;
             zxmin = dcx / zxmax;
             roots[2] = zxmax;
             roots[3] = zxmin;
         }
     }
-    if (rfact != 1.0)
+    if (rfact != 1.0_r)
     {
         for (int k = 0; k < 4; k++)
             roots[k] *= rfact;
