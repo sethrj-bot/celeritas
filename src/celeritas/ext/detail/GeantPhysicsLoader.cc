@@ -351,6 +351,24 @@ size_type GeantPhysicsLoader::scintillation(G4VProcess const& p)
                    << "process " << TypeDemangler<G4VProcess>{}(p)
                    << " is not actually scintillation");
 
+    // Unsupported Geant4 scintillation features
+    CELER_VALIDATE(!g4scint->GetScintillationByParticleType(),
+                   << "scintillation by particle type is not implemented");
+    // Geant4 always attaches a saturation object, but it only has an effect
+    // for materials with a Birks constant
+    if (g4scint->GetSaturation())
+    {
+        for (auto const* mat : optical_g4mat_)
+        {
+            CELER_VALIDATE(
+                !mat->GetIonisation()
+                    || mat->GetIonisation()->GetBirksConstant() == 0,
+                << "scintillation with Birks saturation is not implemented "
+                   "(material '"
+                << mat->GetName() << "')");
+        }
+    }
+
     inp::ScintillationProcess s;
     GeantScintillationLoader load_material{s};
 
