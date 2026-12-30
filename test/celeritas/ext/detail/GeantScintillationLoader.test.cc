@@ -10,6 +10,7 @@
 #include <G4Material.hh>
 #include <G4MaterialPropertiesTable.hh>
 #include <G4SystemOfUnits.hh>
+#include <G4Version.hh>
 
 #include "corecel/ScopedLogStorer.hh"
 #include "corecel/io/Logger.hh"
@@ -42,12 +43,27 @@ class GeantScintillationLoaderTest : public ::celeritas::test::Test
         return mat;
     }
 
-    void add_component(char const* name)
+    void add_component(char const* name, bool legacy = false)
     {
         // Use the array overload, which is available for Geant4 10
         double energy[] = {2 * eV, 3 * eV};
         double value[] = {1, 1};
+#if G4VERSION_NUMBER >= 1100
+        mpt_->AddProperty(name, energy, value, 2, legacy);
+#else
+        CELER_DISCARD(legacy);
         mpt_->AddProperty(name, energy, value, 2);
+#endif
+    }
+
+    //! Add a legacy (removed in Geant4 11) constant property
+    void add_legacy(char const* name, double value)
+    {
+#if G4VERSION_NUMBER >= 1100
+        mpt_->AddConstProperty(name, value, true);
+#else
+        mpt_->AddConstProperty(name, value);
+#endif
     }
 
     inp::ScintillationMaterial load(G4Material const* mat)
@@ -126,6 +142,42 @@ TEST_F(GeantScintillationLoaderTest, rise_time)
     ASSERT_EQ(1, scint.components.size());
     EXPECT_SOFT_EQ(1 * units::nanosecond, scint.components[0].rise_time);
     EXPECT_SOFT_EQ(10 * units::nanosecond, scint.components[0].fall_time);
+}
+
+//---------------------------------------------------------------------------//
+// Legacy properties alone are an error; matching ones only warn; differing
+// ones are an error
+TEST_F(GeantScintillationLoaderTest, legacy_properties)
+{
+    {
+        // Matching: fast = component 1
+        auto* mat = this->make_material("legacy_match");
+        this->add_legacy("FASTTIMECONSTANT", 10 * ns);
+        this->add_legacy("FASTSCINTILLATIONRISETIME", 1 * ns);
+        this->add_legacy("YIELDRATIO", 1.0);
+        this->add_component("FASTCOMPONENT", true);
+        ::celeritas::test::ScopedLogStorer scoped_log_{
+            &celeritas::world_logger(), LogLevel::warning};
+        this->load(mat);
+        EXPECT_EQ(1, scoped_log_.messages().size()) << scoped_log_;
+    }
+    {
+        // Differing time constant
+        auto* mat = this->make_material("legacy_differ");
+        this->add_legacy("FASTTIMECONSTANT", 20 * ns);
+        EXPECT_THROW(this->load(mat), RuntimeError);
+    }
+    {
+        // Legacy only: no numbered components
+        auto* mat = new G4Material(
+            "legacy_only", 18, 39.95 * g / mole, 1.4 * g / cm3);
+        mpt_ = new G4MaterialPropertiesTable;
+        mpt_->AddConstProperty("SCINTILLATIONYIELD", 100. / MeV);
+        this->add_legacy("FASTTIMECONSTANT", 10 * ns);
+        this->add_component("FASTCOMPONENT", true);
+        mat->SetMaterialPropertiesTable(mpt_);
+        EXPECT_THROW(this->load(mat), RuntimeError);
+    }
 }
 
 //---------------------------------------------------------------------------//

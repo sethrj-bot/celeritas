@@ -8,6 +8,7 @@
 
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "corecel/inp/Distributions.hh"
 #include "celeritas/inp/OpticalPhysics.hh"

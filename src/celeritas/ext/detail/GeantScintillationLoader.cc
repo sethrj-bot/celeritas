@@ -6,11 +6,13 @@
 //---------------------------------------------------------------------------//
 #include "GeantScintillationLoader.hh"
 
+#include <variant>
 #include <vector>
 
 #include "corecel/Assert.hh"
 #include "corecel/cont/Range.hh"
 #include "corecel/io/Logger.hh"
+#include "corecel/math/SoftEqual.hh"
 #include "celeritas/io/ImportUnits.hh"
 
 #include "GeantMaterialPropertyGetter.hh"
@@ -20,6 +22,118 @@ namespace celeritas
 {
 namespace detail
 {
+namespace
+{
+//---------------------------------------------------------------------------//
+//! Names of all scalar/vector properties removed in Geant4 11
+constexpr char const* legacy_names[] = {"FASTCOMPONENT",
+                                        "SLOWCOMPONENT",
+                                        "FASTTIMECONSTANT",
+                                        "SLOWTIMECONSTANT",
+                                        "FASTSCINTILLATIONRISETIME",
+                                        "SLOWSCINTILLATIONRISETIME",
+                                        "YIELDRATIO"};
+
+//---------------------------------------------------------------------------//
+/*!
+ * Whether any legacy property is present (even if not usable).
+ */
+bool has_legacy_property(GeantMaterialPropertyGetter const& get)
+{
+    double dummy{};
+    inp::Grid grid;
+    for (auto name : legacy_names)
+    {
+        if (get(dummy, name, ImportUnits::unitless)
+            || get(grid, name, {ImportUnits::mev, ImportUnits::unitless}))
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Load legacy (Geant4 10 and earlier) fast/slow scintillation components.
+ *
+ * Fast and slow map to components 1 and 2 with relative yields
+ * \c YIELDRATIO and \c 1-YIELDRATIO (the ratio defaults to 1). Components
+ * that have no properties or zero yield are omitted, so the result is empty if
+ * there are no usable legacy components.
+ */
+std::vector<inp::ScintillationSpectrum> load_legacy(
+    GeantMaterialPropertyGetter const& get)
+{
+    using IU = ImportUnits;
+
+    double ratio{1};
+    get(ratio, "YIELDRATIO", IU::unitless);
+
+    std::vector<inp::ScintillationSpectrum> result;
+    for (std::string const prefix : {"FAST", "SLOW"})
+    {
+        inp::ScintillationSpectrum s;
+        s.yield = (prefix == "FAST" ? ratio : 1 - ratio);
+
+        bool has = get(s.fall_time, prefix + "TIMECONSTANT", IU::time);
+        has = get(s.rise_time, prefix + "SCINTILLATIONRISETIME", IU::time)
+              || has;
+        inp::Grid grid;
+        if (get(grid, prefix + "COMPONENT", {IU::mev, IU::unitless}))
+        {
+            s.spectrum_distribution = std::move(grid);
+            s.spectrum_argument = inp::SpectrumArgument::energy;
+            has = true;
+        }
+        if (has && s.yield > 0)
+        {
+            result.push_back(std::move(s));
+        }
+    }
+    return result;
+}
+
+//---------------------------------------------------------------------------//
+/*!
+ * Whether the legacy components are equivalent to the new components.
+ *
+ * The new component yields are relative weights that sum to \c total_yield .
+ * Spectra are only compared if the legacy component has a grid.
+ */
+bool matches_legacy(std::vector<inp::ScintillationSpectrum> const& current,
+                    double total_yield,
+                    std::vector<inp::ScintillationSpectrum> const& legacy)
+{
+    if (current.size() != legacy.size())
+    {
+        return false;
+    }
+    for (auto i : range(current.size()))
+    {
+        auto const& c = current[i];
+        auto const& l = legacy[i];
+        if (!soft_equal(l.yield, c.yield / total_yield)
+            || !soft_equal(l.fall_time, c.fall_time)
+            || !soft_equal(l.rise_time, c.rise_time))
+        {
+            return false;
+        }
+        if (auto const* lg = std::get_if<inp::Grid>(&l.spectrum_distribution))
+        {
+            auto const* cg = std::get_if<inp::Grid>(&c.spectrum_distribution);
+            if (!cg || cg->x != lg->x || cg->y != lg->y)
+            {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+//---------------------------------------------------------------------------//
+}  // namespace
+
 //---------------------------------------------------------------------------//
 /*!
  * Construct with a reference to the scintillation process to populate.
@@ -63,7 +177,6 @@ void GeantScintillationLoader::load_one(GeantOpticalMatHelper const& helper)
     if (!get_property(total_yield, "SCINTILLATIONYIELD", ImportUnits::inv_mev))
     {
         // No scintillation in this material
-        // TODO: check that no other properties are present
         return;
     }
     CELER_VALIDATE(total_yield > 0,
@@ -101,29 +214,29 @@ void GeantScintillationLoader::load_one(GeantOpticalMatHelper const& helper)
         scint_mat.components.push_back(std::move(*s));
     }
 
-    // Check for deprecated components
-    std::vector<inp::ScintillationSpectrum> deprecated_components;
-    for (auto prefix : {"FAST", "SLOW"})
+    // Check for legacy (Geant4 10 and earlier) fast/slow properties, which
+    // are an error if they are not equivalent to the new properties
+    if (has_legacy_property(get_property))
     {
-        if (auto s = load_spectrum(get_property, prefix, "", 0))
-        {
-            deprecated_components.push_back(*s);
-        }
-    }
-    if (!deprecated_components.empty())
-    {
-        // TODO: could check whether YIELDRATIO is given (legacy [G410 and
-        // earlier] case with 2 components: fraction of *fast* component) and
-        // fill in scintillation data accordingly
+        auto const legacy = load_legacy(get_property);
+        CELER_VALIDATE(!scint_mat.components.empty(),
+                       << "legacy Geant4 fast/slow scintillation properties "
+                          "(FAST*, SLOW*, YIELDRATIO) were found but no "
+                          "numbered scintillation components "
+                          "(SCINTILLATION*{1,2,3}) are present: update the "
+                          "problem setup");
+        CELER_VALIDATE(
+            matches_legacy(scint_mat.components, renorm_yield, legacy),
+            << "legacy Geant4 fast/slow scintillation properties "
+               "(FAST*, SLOW*, YIELDRATIO) differ from the numbered "
+               "scintillation component properties: remove the legacy "
+               "properties or make them consistent");
+        // Consistent with the new properties: just encourage upgrading
         CELER_LOG(warning)
-            << "Ignoring deprecated scintillation component properties";
+            << "Ignoring deprecated Geant4 fast/slow scintillation "
+               "properties (FAST*, SLOW*, YIELDRATIO): upgrade to numbered "
+               "components SCINTILLATION*{1,2,3}";
     }
-
-    CELER_VALIDATE(!scint_mat.components.empty(),
-                   << "no scintillation components with nonzero yield were "
-                      "present (perhaps the "
-                      "material has only unsupported particle scintillation "
-                      "or legacy G4 fast/slow components?)");
 
     // Normalize component yields
     for (auto& s : scint_mat.components)
