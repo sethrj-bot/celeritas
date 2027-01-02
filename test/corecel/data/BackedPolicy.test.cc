@@ -21,38 +21,6 @@ namespace test
 namespace
 {
 //---------------------------------------------------------------------------//
-// EXAMPLE: flat record (uniform grid) with RecordPolicy_t
-//---------------------------------------------------------------------------//
-
-//! Uniform grid: no ranges, so a flat record is enough
-struct UniformGridRecord
-{
-    double front{0};
-    double delta{1};
-    size_type size{0};
-};
-
-//! Minimal grid algorithm class using the same code for either ownership
-template<Ownership W>
-class UniformGrid
-{
-  public:
-    using PolicyT = RecordPolicy_t<W, UniformGridRecord>;
-
-    explicit UniformGrid(PolicyT policy) : policy_{policy} {}
-
-    size_type size() const { return policy_.get(&UniformGridRecord::size); }
-    double operator[](size_type i) const
-    {
-        return policy_.get(&UniformGridRecord::front)
-               + i * policy_.get(&UniformGridRecord::delta);
-    }
-
-  private:
-    PolicyT policy_;
-};
-
-//---------------------------------------------------------------------------//
 // EXAMPLE: record with ranges (nonuniform grid) with BackedPolicy_t
 //---------------------------------------------------------------------------//
 
@@ -139,23 +107,6 @@ class NonuniformGridInserter
 }  // namespace
 
 //---------------------------------------------------------------------------//
-TEST(UniformGridExampleTest, both)
-{
-    UniformGridRecord rec{1.0, 0.5, 4};
-
-    UniformGrid<Ownership::value> local{OwningPolicy<UniformGridRecord>{rec}};
-    UniformGrid<Ownership::const_reference> runtime{
-        ConstRefPolicy<UniformGridRecord>{rec}};
-
-    EXPECT_EQ(4, local.size());
-    EXPECT_EQ(4, runtime.size());
-    for (size_type i = 0; i < rec.size; ++i)
-    {
-        EXPECT_EQ(1.0 + 0.5 * i, local[i]);
-        EXPECT_EQ(local[i], runtime[i]);
-    }
-}
-
 TEST(NonuniformGridExampleTest, local)
 {
     // Setup: a group with exactly one record, moved into the policy

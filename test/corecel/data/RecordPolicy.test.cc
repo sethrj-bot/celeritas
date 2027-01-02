@@ -17,6 +17,65 @@ namespace celeritas
 namespace test
 {
 //---------------------------------------------------------------------------//
+// EXAMPLE: flat record (uniform grid) with RecordPolicy_t
+// See BackedPolicy.test.cc for *nonuniform* grid
+//---------------------------------------------------------------------------//
+
+namespace
+{
+//! Uniform grid: no ranges, so a flat record is enough
+struct UniformGridRecord
+{
+    double front{0};
+    double delta{1};
+    size_type size{0};
+};
+
+//! Minimal grid algorithm class using the same code for either ownership
+template<Ownership W>
+class BasicUniformGrid
+{
+  public:
+    using R = UniformGridRecord;
+    using PolicyT = RecordPolicy_t<W, R>;
+
+    explicit BasicUniformGrid(PolicyT policy) : policy_{policy} {}
+
+    size_type size() const { return policy_.get(&R::size); }
+
+    double operator[](size_type i) const
+    {
+        return policy_.get(&R::front) + i * policy_.get(&R::delta);
+    }
+
+  private:
+    PolicyT policy_;
+};
+
+using UniformGrid = BasicUniformGrid<Ownership::value>;
+using UniformGridView = BasicUniformGrid<Ownership::const_reference>;
+
+}  // namespace
+
+TEST(UniformGridExampleTest, all)
+{
+    UniformGridRecord rec{1.0, 0.5, 4};
+
+    UniformGrid temp{OwningPolicy<UniformGridRecord>{rec}};
+    UniformGridView view{ConstRefPolicy<UniformGridRecord>{rec}};
+
+    ASSERT_EQ(4, temp.size());
+    ASSERT_EQ(4, view.size());
+    for (size_type i = 0; i < rec.size; ++i)
+    {
+        EXPECT_EQ(1.0 + 0.5 * i, temp[i]);
+        EXPECT_EQ(temp[i], view[i]);
+    }
+}
+
+//---------------------------------------------------------------------------//
+// DETAILED TEST
+//---------------------------------------------------------------------------//
 namespace
 {
 struct Inner

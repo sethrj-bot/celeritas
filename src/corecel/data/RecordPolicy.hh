@@ -8,8 +8,6 @@
 //---------------------------------------------------------------------------//
 #pragma once
 
-#include <type_traits>
-
 #include "corecel/Macros.hh"
 #include "corecel/Types.hh"
 
