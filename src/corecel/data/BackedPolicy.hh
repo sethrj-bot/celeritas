@@ -37,12 +37,12 @@ class OwningBackedPolicy
   public:
     //!@{
     //! \name Type aliases
-    using grouped = G<Ownership::value, MemSpace::host>;
+    using Group = G<Ownership::value, MemSpace::host>;
     //!@}
 
   public:
     //! Take ownership of a group with a single record
-    explicit OwningBackedPolicy(grouped&& group) : group_{std::move(group)}
+    explicit OwningBackedPolicy(Group&& group) : group_{std::move(group)}
     {
         CELER_EXPECT(group_.records.size() == 1);
     }
@@ -65,10 +65,10 @@ class OwningBackedPolicy
     R const& record() const { return group_.records[ItemId<R>{0}]; }
 
     //! Access the owned group
-    grouped const& group() const { return group_; }
+    Group const& group() const { return group_; }
 
   private:
-    grouped group_;
+    Group group_;
 };
 
 //---------------------------------------------------------------------------//
@@ -88,12 +88,12 @@ class ConstRefBackedPolicy
   public:
     //!@{
     //! \name Type aliases
-    using grouped = G<Ownership::const_reference, M>;
+    using Group = G<Ownership::const_reference, M>;
     //!@}
 
   public:
     //! Reference a record in a group
-    CELER_FUNCTION ConstRefBackedPolicy(grouped const& group, ItemId<R> id)
+    CELER_FUNCTION ConstRefBackedPolicy(Group const& group, ItemId<R> id)
         : group_{&group}, id_{id}
     {
         CELER_EXPECT(id_ < group_->records.size());
@@ -114,7 +114,7 @@ class ConstRefBackedPolicy
     }
 
   private:
-    grouped const* group_;
+    Group const* group_;
     ItemId<R> id_;
 };
 

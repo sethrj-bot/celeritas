@@ -8,6 +8,7 @@
 
 #include <vector>
 
+#include "corecel/Types.hh"
 #include "corecel/data/Collection.hh"
 #include "corecel/data/CollectionBuilder.hh"
 #include "corecel/data/RecordPolicy.hh"
@@ -56,8 +57,8 @@ struct NonuniformGridGroup
     }
 };
 
-template<Ownership W>
-class NonuniformGrid
+template<Ownership W, MemSpace M = MemSpace::native>
+class BasicNonuniformGrid
 {
   public:
     using PolicyT = BackedPolicy_t<W,
@@ -65,7 +66,9 @@ class NonuniformGrid
                                    NonuniformGridGroup,
                                    MemSpace::host>;
 
-    explicit NonuniformGrid(PolicyT policy) : policy_{std::move(policy)} {}
+    explicit BasicNonuniformGrid(PolicyT policy) : policy_{std::move(policy)}
+    {
+    }
 
     size_type size() const
     {
@@ -80,12 +83,14 @@ class NonuniformGrid
     PolicyT policy_;
 };
 
+using NonuniformGrid = NativeVal<BasicNonuniformGrid>;
+
 //---------------------------------------------------------------------------//
 // Fill a group with grids: the same inserter is used for setup and params
 class NonuniformGridInserter
 {
   public:
-    using Group = NonuniformGridGroup<Ownership::value, MemSpace::host>;
+    using Group = HostVal<NonuniformGridGroup>;
 
     explicit NonuniformGridInserter(Group* group)
         : reals_{&group->reals}, records_{&group->records}
@@ -114,7 +119,7 @@ TEST(NonuniformGridExampleTest, local)
     NonuniformGridInserter insert{&group};
     insert({1.0, 2.0, 4.0});
 
-    NonuniformGrid<Ownership::value> grid{
+    NonuniformGrid grid{
         OwningBackedPolicy<NonuniformGridRecord, NonuniformGridGroup>{
             std::move(group)}};
     ASSERT_EQ(3, grid.size());
@@ -133,7 +138,7 @@ TEST(NonuniformGridExampleTest, params)
     NonuniformGridGroup<Ownership::const_reference, MemSpace::host> ref;
     ref = host;
 
-    NonuniformGrid<Ownership::const_reference> grid{
+    BasicNonuniformGrid<Ownership::const_reference> grid{
         ConstRefBackedPolicy<NonuniformGridRecord,
                              NonuniformGridGroup,
                              MemSpace::host>{ref, second}};
