@@ -113,6 +113,9 @@ using DeviceCRef = P<Ownership::const_reference, MemSpace::device>;
 template<template<Ownership, MemSpace> class S>
 using DeviceRef = S<Ownership::reference, MemSpace::device>;
 
+//! Local-memory view for BackedPolicy
+template<template<Ownership, MemSpace> class B>
+using NativeVal = B<Ownership::value, MemSpace::native>;
 //! Immutable reference to native memory
 template<template<Ownership, MemSpace> class P>
 using NativeCRef = P<Ownership::const_reference, MemSpace::native>;
