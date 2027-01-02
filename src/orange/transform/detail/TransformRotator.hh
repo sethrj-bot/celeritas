@@ -43,10 +43,7 @@ class TransformRotator
     explicit TransformRotator(Rotation const& rot) : rot_{rot} {}
 
     //! Transform an identity
-    Rotation const& operator()(NoTransformation const&) const
-    {
-        return rot_;
-    }
+    Rotation const& operator()(NoTransformation const&) const { return rot_; }
 
     //! Transform a rotation
     Rotation operator()(Rotation const& other) const
@@ -58,14 +55,14 @@ class TransformRotator
     Transformation operator()(Translation const& other) const
     {
         return Transformation{rot_.rotation(),
-                                 rot_.rotate_up(other.translation())};
+                              rot_.rotate_up(other.translation())};
     }
 
     //! Transform a transformation
     Transformation operator()(Transformation const& other) const
     {
         return Transformation{gemm(rot_.rotation(), other.rotation()),
-                                 rot_.rotate_up(other.translation())};
+                              rot_.rotate_up(other.translation())};
     }
 
   private:

@@ -61,8 +61,8 @@ bool has_nan(SquareMatrix<T, N> const& m)
  * Construct by inverting another transformation.
  */
 template<class T, Ownership W>
-auto BasicTransformation<T, W>::from_inverse(Mat3 const& rot, Real3 const& trans)
-    -> OwningT
+auto BasicTransformation<T, W>::from_inverse(Mat3 const& rot,
+                                             Real3 const& trans) -> OwningT
 {
     // Transpose the rotation
     Mat3 const rinv = transpose(rot);
@@ -87,7 +87,8 @@ BasicTransformation<T, W>::BasicTransformation()
  * Construct with rotation and translation.
  */
 template<class T, Ownership W>
-BasicTransformation<T, W>::BasicTransformation(Mat3 const& rot, Real3 const& trans)
+BasicTransformation<T, W>::BasicTransformation(Mat3 const& rot,
+                                               Real3 const& trans)
     : data_{RecordT{RotationRecord<T>{rot}, TranslationRecord<T>{trans}}}
 {
     static_assert(is_owning, "only owning transforms can be built by value");
@@ -129,7 +130,8 @@ BasicTransformation<T, W>::BasicTransformation(
 template<class T, Ownership W>
 auto BasicTransformation<T, W>::calc_inverse() const -> OwningT
 {
-    return BasicTransformation::from_inverse(this->rotation(), this->translation());
+    return BasicTransformation::from_inverse(this->rotation(),
+                                             this->translation());
 }
 
 //---------------------------------------------------------------------------//

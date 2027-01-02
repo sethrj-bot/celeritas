@@ -100,18 +100,17 @@ Transformation TransformTransformer::operator()(
     Transformation const& other) const
 {
     return Transformation{gemm(tr_.rotation(), other.rotation()),
-                             tr_.transform_up(other.translation())};
+                          tr_.transform_up(other.translation())};
 }
 
 //---------------------------------------------------------------------------//
 /*!
  * Apply a transformation to a translation.
  */
-Transformation TransformTransformer::operator()(
-    Translation const& other) const
+Transformation TransformTransformer::operator()(Translation const& other) const
 {
     return Transformation{tr_.rotation(),
-                             tr_.transform_up(other.translation())};
+                          tr_.transform_up(other.translation())};
 }
 
 //---------------------------------------------------------------------------//

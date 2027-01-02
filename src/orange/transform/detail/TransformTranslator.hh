@@ -103,11 +103,9 @@ Transformation TransformTranslator::operator()(Rotation const& rot) const
 /*!
  * Apply a translation to a transform.
  */
-Transformation TransformTranslator::operator()(
-    Transformation const& tr) const
+Transformation TransformTranslator::operator()(Transformation const& tr) const
 {
-    return Transformation{tr.rotation(),
-                             tr.translation() + tr_.translation()};
+    return Transformation{tr.rotation(), tr.translation() + tr_.translation()};
 }
 
 //---------------------------------------------------------------------------//

@@ -34,8 +34,8 @@ TEST_F(TransformInserterTest, insert)
 
     auto id_null = insert(NoTransformation{});
     auto id_tr = insert(VariantTransform{Translation{Real3{1, 2, 3}}});
-    auto id_tf = insert(VariantTransform{Transformation{
-        make_rotation(Axis::z, Turn{0.25}), Real3{4, 5, 6}}});
+    auto id_tf = insert(VariantTransform{
+        Transformation{make_rotation(Axis::z, Turn{0.25}), Real3{4, 5, 6}}});
     // Null transform is reused
     auto id_null2 = insert(VariantTransform{NoTransformation{}});
     auto id_tr2 = insert(Translation{Real3{7, 8, 9}});

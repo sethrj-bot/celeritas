@@ -62,7 +62,7 @@ class Transformer
 
     // Convert a translation + rotation
     inline Transformation operator()(G4ThreeVector const& t,
-                                        G4RotationMatrix const& g4rm) const;
+                                     G4RotationMatrix const& g4rm) const;
 
     // Convert a more general transform (includes reflection)
     inline Transformation operator()(G4Transform3D const& g4tr) const;
@@ -125,10 +125,9 @@ auto Transformer::operator()(G4ThreeVector const& t) const -> Translation
  */
 auto Transformer::operator()(G4RotationMatrix const& g4rm) const -> Rotation
 {
-    return Rotation{
-        SquareMatrixReal3{Real3(g4rm.xx(), g4rm.xy(), g4rm.xz()),
-                          Real3(g4rm.yx(), g4rm.yy(), g4rm.yz()),
-                          Real3(g4rm.zx(), g4rm.zy(), g4rm.zz())}};
+    return Rotation{SquareMatrixReal3{Real3(g4rm.xx(), g4rm.xy(), g4rm.xz()),
+                                      Real3(g4rm.yx(), g4rm.yy(), g4rm.yz()),
+                                      Real3(g4rm.zx(), g4rm.zy(), g4rm.zz())}};
 }
 
 //---------------------------------------------------------------------------//
@@ -156,8 +155,8 @@ Transformation Transformer::operator()(G4Transform3D const& g4tr) const
                           Real3(g4tr.yx(), g4tr.yy(), g4tr.yz()),
                           Real3(g4tr.zx(), g4tr.zy(), g4tr.zz())};
 
-    return Transformation{
-        mat, scale_.to<Real3>(g4tr.dx(), g4tr.dy(), g4tr.dz())};
+    return Transformation{mat,
+                          scale_.to<Real3>(g4tr.dx(), g4tr.dy(), g4tr.dz())};
 }
 
 //---------------------------------------------------------------------------//
@@ -177,8 +176,7 @@ auto Transformer::variant(G4AffineTransform const& affine) const
         {
             return Rotation{rot};
         }
-        return Transformation{rot,
-                                 scale_.to<Real3>(affine.NetTranslation())};
+        return Transformation{rot, scale_.to<Real3>(affine.NetTranslation())};
     }
     if (!is_zero(affine.NetTranslation()))
     {

@@ -178,7 +178,8 @@ CELER_FUNCTION auto BasicRotation<T, W>::transform_down(Real3 const& pos) const
  * Rotate from daughter to parent.
  */
 template<class T, Ownership W>
-CELER_FUNCTION auto BasicRotation<T, W>::rotate_up(Real3 const& d) const -> Real3
+CELER_FUNCTION auto BasicRotation<T, W>::rotate_up(Real3 const& d) const
+    -> Real3
 {
     return gemv(this->rotation(), d);
 }
@@ -188,7 +189,8 @@ CELER_FUNCTION auto BasicRotation<T, W>::rotate_up(Real3 const& d) const -> Real
  * Rotate from parent to daughter.
  */
 template<class T, Ownership W>
-CELER_FUNCTION auto BasicRotation<T, W>::rotate_down(Real3 const& d) const -> Real3
+CELER_FUNCTION auto BasicRotation<T, W>::rotate_down(Real3 const& d) const
+    -> Real3
 {
     return gemv(matrix::transpose, this->rotation(), d);
 }

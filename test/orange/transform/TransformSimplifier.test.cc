@@ -66,8 +66,7 @@ TEST_F(TransformSimplifierTest, translate)
     TransformSimplifier simplify{tol_};
 
     EXPECT_TR_SOFT_EQ(NoTransformation{}, simplify(Translation{{0, 0, 0}}));
-    EXPECT_TR_SOFT_EQ(NoTransformation{},
-                      simplify(Translation{{1e-5, 0, 0}}));
+    EXPECT_TR_SOFT_EQ(NoTransformation{}, simplify(Translation{{1e-5, 0, 0}}));
 
     Translation micro{{1e-4, 0, 1e-4}};
     EXPECT_TR_SOFT_EQ(micro, simplify(micro));
@@ -81,9 +80,8 @@ TEST_F(TransformSimplifierTest, rotate)
     TransformSimplifier simplify{tol_};
 
     EXPECT_TR_SOFT_EQ(NoTransformation{}, simplify(Rotation{}));
-    EXPECT_TR_SOFT_EQ(
-        NoTransformation{},
-        simplify(Rotation{make_rotation(Axis::x, Turn{1e-8})}));
+    EXPECT_TR_SOFT_EQ(NoTransformation{},
+                      simplify(Rotation{make_rotation(Axis::x, Turn{1e-8})}));
 
     Rotation const big{make_rotation(Axis::z, Turn{0.25})};
     EXPECT_TR_SOFT_EQ(big, simplify(big));
