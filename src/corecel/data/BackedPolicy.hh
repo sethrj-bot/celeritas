@@ -25,9 +25,8 @@ namespace celeritas
  *
  * This is the \c Ownership::value policy for records with an \c ItemRange .
  * The group \c G must be a template on <code>Ownership, MemSpace</code> with a
- * public \c records collection and an <code>items(ItemRange<T>)</code>
- * member function. The group provided at construction must hold exactly one
- * record, which is item zero.
+ * public \c records collection. The group provided at construction must hold
+ * exactly one record, which is item zero.
  *
  * \internal See \rstref{the backed policy documentation,api_records}.
  */
@@ -48,21 +47,19 @@ class OwningBackedPolicy
     }
 
     //! Access a record member by reference
-    template<class M>
-    M const& get(M R::* member) const
+    template<class C, class M>
+    M const& get(C Group::* storage, M R::* member) const
     {
-        return this->record().*member;
+        return (group_.*storage)[ItemId<R>{0}].*member;
     }
 
     //! Resolve a range member to a span of items in the group
-    template<class T>
-    auto items(ItemRange<T> R::* member) const
+    template<class C, class T>
+    auto items(C Group::* storage, ItemRange<T> R::* member) const
     {
-        return group_.items(this->get(member));
+        auto range = this->get(&Group::records, member);
+        return (group_.*storage)[range];
     }
-
-    //! Access the whole record
-    R const& record() const { return group_.records[ItemId<R>{0}]; }
 
     //! Access the owned group
     Group const& group() const { return group_; }
@@ -78,7 +75,7 @@ class OwningBackedPolicy
  * This is the \c Ownership::const_reference policy for records with an
  * \c ItemRange : a pointer to the group and the record's index. Members are
  * loaded on demand with \c ldg , and \c items resolves a range member against
- * the group. The group must outlive the policy.
+ * a selected collection in the group. The group must outlive the policy.
  *
  * \internal See \rstref{the backed policy documentation,api_records}.
  */
@@ -100,17 +97,19 @@ class ConstRefBackedPolicy
     }
 
     //! Load a record member by value
-    template<class T>
-    CELER_FUNCTION T get(T R::* member) const
+    template<class C, class T>
+    CELER_FUNCTION T get(C Group::* storage, T R::* member) const
     {
-        return ldg(*(group_->records.data().get() + id_.get()), member);
+        return ldg((group_->*storage)[id_], member);
     }
 
     //! Resolve a range member to a span of items in the group
-    template<class T>
-    CELER_FUNCTION auto items(ItemRange<T> R::* member) const
+    template<class C, class T>
+    CELER_FUNCTION auto items(C Group::* storage,
+                              ItemRange<T> R::* member) const
     {
-        return group_->items(this->get(member));
+        auto range = this->get(&Group::records, member);
+        return (group_->*storage)[range];
     }
 
   private:

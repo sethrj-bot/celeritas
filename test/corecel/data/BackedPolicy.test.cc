@@ -41,12 +41,6 @@ struct NonuniformGridGroup
     Items<double> reals;
     Items<NonuniformGridRecord> records;
 
-    //! Resolve a range
-    CELER_FUNCTION auto items(ItemRange<double> const& r) const
-    {
-        return reals[r];
-    }
-
     //! Assign from another ownership/memory space
     template<Ownership W2, MemSpace M2>
     NonuniformGridGroup& operator=(NonuniformGridGroup<W2, M2> const& other)
@@ -65,6 +59,8 @@ class BasicNonuniformGrid
                                    NonuniformGridRecord,
                                    NonuniformGridGroup,
                                    MemSpace::host>;
+    using Group = typename PolicyT::Group;
+    using Record = NonuniformGridRecord;
 
     explicit BasicNonuniformGrid(PolicyT policy) : policy_{std::move(policy)}
     {
@@ -72,11 +68,11 @@ class BasicNonuniformGrid
 
     size_type size() const
     {
-        return policy_.get(&NonuniformGridRecord::x).size();
+        return policy_.get(&Group::records, &Record::x).size();
     }
     double operator[](size_type i) const
     {
-        return policy_.items(&NonuniformGridRecord::x)[i];
+        return policy_.items(&Group::reals, &Record::x)[i];
     }
 
   private:

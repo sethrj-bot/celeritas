@@ -108,8 +108,7 @@ The *backed policies* (``BackedPolicy_t``) always sit on a *group*, a struct
 templated on :cpp:enum:`~celeritas::Ownership` and :cpp:enum:`~celeritas::MemSpace` that holds:
 
 - a ``Collection<Record>`` named ``records``, and
-- a function ``items(ItemRange<T>)`` that returns a span of the items
-  (loaded with ``ldg`` for const references).
+- one or more collections that back the ranges in the records.
 
 The record is the same trivially copyable type in both cases, so records can be
 stored in collections and copied to the device.
@@ -126,8 +125,10 @@ stored in collections and copied to the device.
   Uses :cpp:class:`~celeritas::ConstRefBackedPolicy`, which stores a pointer to the params group and
   the record's :cpp:type:`~celeritas::ItemId`.
 
-Both implement ``get(&Record::member)`` and ``items(&Record::range)``, which
-loads the range member and resolves it to a span.
+Both implement ``get(&Group::records, &Record::member)`` and
+``items(&Group::storage, &Record::range)``. The former loads a record member;
+the latter loads the range member and resolves it against the selected item
+collection.
 Unlike :cpp:class:`~celeritas::ConstRefPolicy` they have no ``sub``, since a sub-record would need a
 second pointer.
 See ``test/corecel/data/BackedPolicy.test.cc`` for a minimal example of a flat
